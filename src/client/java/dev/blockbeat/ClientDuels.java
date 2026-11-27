@@ -190,7 +190,7 @@ public final class ClientDuels {
 						ClientMaps.loadAudio(e); // warms the cache: duel_start then starts instantly
 						reply(q.reqId(), Net.ST_HAVE, "");
 					} catch (Exception ex) {
-						reply(q.reqId(), Net.ST_ERROR, "erro ao carregar a música: " + why(ex));
+						reply(q.reqId(), Net.ST_ERROR, "error loading the song: " + why(ex));
 					}
 				}
 				case Net.MODE_FETCH -> {
@@ -199,21 +199,21 @@ public final class ClientDuels {
 						return;
 					}
 					if (q.apiUrl().isBlank()) {
-						reply(q.reqId(), Net.ST_ERROR, "esse mapa não está no site");
+						reply(q.reqId(), Net.ST_ERROR, "this map is not on the site");
 						return;
 					}
-					mc.execute(() -> mc.gui.getChat().addMessage(msg("Baixando \"" + q.title() + "\" de " + q.apiUrl() + "…")));
+					mc.execute(() -> mc.gui.getChat().addMessage(msg("Downloading \"" + q.title() + "\" from " + q.apiUrl() + "…")));
 					try {
 						ClientMaps.download(q.apiUrl(), q.mapId(), q.audioSha256());
-						mc.execute(() -> mc.gui.getChat().addMessage(msg("Música instalada: " + q.title())));
+						mc.execute(() -> mc.gui.getChat().addMessage(msg("Song installed: " + q.title())));
 						reply(q.reqId(), Net.ST_HAVE, "");
 					} catch (Exception ex) {
 						String r = why(ex);
-						mc.execute(() -> mc.gui.getChat().addMessage(Component.literal("[BlockBeat] Falha ao baixar: " + r).withStyle(ChatFormatting.RED)));
+						mc.execute(() -> mc.gui.getChat().addMessage(Component.literal("[BlockBeat] Download failed: " + r).withStyle(ChatFormatting.RED)));
 						reply(q.reqId(), Net.ST_ERROR, r);
 					}
 				}
-				default -> reply(q.reqId(), Net.ST_ERROR, "pedido desconhecido");
+				default -> reply(q.reqId(), Net.ST_ERROR, "unknown request");
 			}
 		}, Util.backgroundExecutor());
 	}
@@ -228,13 +228,13 @@ public final class ClientDuels {
 		MapStore.Entry e = MapStore.findPlayableBySha(s.audioSha256());
 		if (me) {
 			if (e == null) {
-				ClientPlayNetworking.send(new Net.DuelAbortC2S(s.duelId(), "não tem a música de \"" + s.title() + "\" (baixe com /bbduel fetch " + s.mapId() + ")"));
+				ClientPlayNetworking.send(new Net.DuelAbortC2S(s.duelId(), "doesn't have the song for \"" + s.title() + "\" (get it with /bbduel fetch " + s.mapId() + ")"));
 				return;
 			}
 			Side mine = d.side(mc.player.getUUID());
 			CompletableFuture.supplyAsync(() -> ClientMaps.loadAudio(e), Util.backgroundExecutor()).whenComplete((audio, err) -> mc.execute(() -> {
 				if (err != null || audio == null || !DUELS.containsKey(s.duelId())) {
-					if (err != null) ClientPlayNetworking.send(new Net.DuelAbortC2S(s.duelId(), "erro ao carregar a música"));
+					if (err != null) ClientPlayNetworking.send(new Net.DuelAbortC2S(s.duelId(), "error loading the song"));
 					return;
 				}
 				Game.start(new Game(s.title(), s.diffId(), audio, s.notes(), s.approach(), s.offsetMs(), BlockBeatClient.duelAutoplay,

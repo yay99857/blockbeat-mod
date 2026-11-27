@@ -24,6 +24,11 @@ def main():
     argv_ = sys.argv[1:]
     fetch_pkg = None
     shared_pkg = None  # --map <map.bbmap>: both duelists already have this map (no export)
+    # --human: duelists play like people (Host "good", Guest "average") instead of perfect autoplay
+    # --record: the spectator saves 20 fps frames to run-duel/frames (1280x720) for a trailer
+    human = "--human" in argv_
+    record = "--record" in argv_
+    argv_ = [a for a in argv_ if a not in ("--human", "--record")]
     if argv_[:1] == ["--fetch"]:
         fetch_pkg, argv_ = argv_[1], argv_[2:]
     elif argv_[:1] == ["--map"]:
@@ -65,14 +70,22 @@ def main():
             f"-Dblockbeat.duel={role}",
             f"-Dblockbeat.duel.song={os.path.basename(song)}",
             f"-Dblockbeat.dir={guest_dir if role == 'guest' else SHARED}",
-            "-Dblockbeat.duel.maxSeconds=50",
+            f"-Dblockbeat.duel.maxSeconds={75 if record else 50}",
             "-Xmx2G",
         ]
         if role != "spec":
             extra.append("-Dblockbeat.duelauto=true")
+            if human:
+                extra.append("-Dblockbeat.human=" + ("good" if role == "host" else "average"))
+        size = ["--width", "854", "--height", "480"]
+        if role == "spec" and record:
+            frames = os.path.join(RUN, "frames")
+            shutil.rmtree(frames, ignore_errors=True)
+            extra.append("-Dblockbeat.record=" + frames)
+            size = ["--width", "1280", "--height", "720"]
         if role == "host" and site_map:
             extra.append(f"-Dblockbeat.duel.map={site_map}")
-        argv = jvm + extra + ["-cp", cp, main_class] + args + ["--username", name, "--width", "854", "--height", "480"]
+        argv = jvm + extra + ["-cp", cp, main_class] + args + ["--username", name] + size
         argfile = os.path.join(RUN, f"{role}.args")
         with open(argfile, "w", encoding="utf-8") as f:
             for a in argv:

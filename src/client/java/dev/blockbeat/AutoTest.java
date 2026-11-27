@@ -31,7 +31,7 @@ final class AutoTest {
 	private static int stage, ticks, shots;
 	private static String role;
 	private static String mapId;
-	private static boolean sawDuel;
+	private static boolean sawDuel, muted;
 
 	static void init() {
 		String song = System.getProperty("blockbeat.autotest");
@@ -40,6 +40,10 @@ final class AutoTest {
 		BlockBeatClient.LOG.info("[autotest] enabled solo={} duel={}", song, role);
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
 			mc.options.pauseOnLostFocus = false;
+			if (role != null && !role.equals("host") && !muted) { // three clients playing the same song at once is just noise
+				mc.options.getSoundSourceOptionInstance(net.minecraft.sounds.SoundSource.MASTER).set(0.0);
+				muted = true;
+			}
 			mc.options.tutorialStep = net.minecraft.client.tutorial.TutorialSteps.NONE;
 			if ("browse".equals(song)) browse(mc);
 			else if (role == null) solo(mc, song);
@@ -161,7 +165,7 @@ final class AutoTest {
 				if (++ticks % 100 == 0) BlockBeatClient.LOG.info("[autotest] waiting for players: {}", online);
 				if (online >= 3 && ticks > 60) {
 					cmd(mc, "execute as @a[name=Guest] at @p[name=Host] run tp @s ~6 ~ ~ 0 0");
-					cmd(mc, "execute as @a[name=Spectator] at @p[name=Host] run tp @s ~ ~3 ~-15 0 12");
+					cmd(mc, System.getProperty("blockbeat.spectatorTp", "execute as @a[name=Spectator] at @p[name=Host] run tp @s ~ ~3 ~-15 0 12"));
 					cmd(mc, "gamemode creative @a");
 					ticks = 0;
 					stage = 3;
@@ -202,6 +206,35 @@ final class AutoTest {
 
 	private static final double[] DUEL_SHOTS = {-2, 8, 16, 26, 38};
 
+	private static int frames;
+
+	/** -Dblockbeat.record=<dir>: save every tick's frame (20 fps) while the duel runs, for trailers. */
+	private static void recordFrame(Minecraft mc, ClientDuels.Duel d, double t) {
+		String dir = System.getProperty("blockbeat.record");
+		if (dir == null || d.over && System.nanoTime() - d.overAt > 4_000_000_000L || t < -1.5) return;
+		if (mc.screen != null) mc.setScreen(null); // a menu opened over the camera would ruin the take
+		// locked camera: free the mouse so nothing can turn it, face the way the duelists face, slightly down
+		mc.mouseHandler.releaseMouse();
+		if (mc.player != null && d.sides.length > 0) {
+			float yaw = d.sides[0].info.yaw(), pitch = Float.parseFloat(System.getProperty("blockbeat.record.pitch", "2"));
+			mc.player.setYRot(yaw);
+			mc.player.setXRot(pitch);
+			mc.player.yRotO = yaw;
+			mc.player.xRotO = pitch;
+			mc.player.setYHeadRot(yaw);
+		}
+		java.io.File out = new java.io.File(dir, String.format("f%05d.png", frames++));
+		out.getParentFile().mkdirs();
+		com.mojang.blaze3d.platform.NativeImage img = net.minecraft.client.Screenshot.takeScreenshot(mc.getMainRenderTarget());
+		net.minecraft.Util.ioPool().execute(() -> {
+			try (img) {
+				img.writeToFile(out);
+			} catch (java.io.IOException e) {
+				BlockBeatClient.LOG.warn("[autotest] frame {} failed: {}", out, e.toString());
+			}
+		});
+	}
+
 	/** Screenshots + exit once the duel this client is watching ends. */
 	private static void duelShots(Minecraft mc) {
 		ClientDuels.Duel d = ClientDuels.DUELS.values().stream().findFirst().orElse(null);
@@ -211,6 +244,7 @@ final class AutoTest {
 		}
 		sawDuel = true;
 		double t = d.songTime();
+		recordFrame(mc, d, t);
 		if (role.equals("host") && shots == 3 && t >= DUEL_SHOTS[3] - 1) mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
 		if (role.equals("host") && shots == 4 && t >= DUEL_SHOTS[4] - 1) mc.options.setCameraType(CameraType.FIRST_PERSON);
 		if (shots < DUEL_SHOTS.length && t >= DUEL_SHOTS[shots]) {

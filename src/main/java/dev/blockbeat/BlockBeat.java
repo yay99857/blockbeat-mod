@@ -72,7 +72,7 @@ public final class BlockBeat implements ModInitializer {
 					sb.setLength(sb.length() - 1);
 					sb.append(']');
 				}
-				c.getSource().sendSystemMessage(Component.literal(sb.isEmpty() ? "Nenhum mapa em blockbeat/maps do servidor." : "Mapas do servidor:" + sb));
+				c.getSource().sendSystemMessage(Component.literal(sb.isEmpty() ? "No maps in the server's blockbeat/maps folder." : "Server maps:" + sb));
 				return 1;
 			}))
 			.then(literal("arena").requires(s -> s.hasPermission(2))
@@ -82,22 +82,22 @@ public final class BlockBeat implements ModInitializer {
 					ServerConfig.ARENAS.put(name, new ServerConfig.Arena(name, p.level().dimension().location().toString(),
 						p.getX(), p.getY(), p.getZ(), Math.round(p.getYRot() / 90f) * 90f));
 					ServerConfig.saveArenas();
-					c.getSource().sendSuccess(() -> Component.literal("Arena '" + name + "' salva aqui (os duelistas ficam 13 blocos à esquerda/direita, olhando para frente)."), true);
+					c.getSource().sendSuccess(() -> Component.literal("Arena '" + name + "' saved here (duelists stand 13 blocks to the left/right, facing forward)."), true);
 					return 1;
 				})))
 				.then(literal("remove").then(argument("name", StringArgumentType.word()).suggests(ARENAS).executes(c -> {
 					boolean ok = ServerConfig.ARENAS.remove(StringArgumentType.getString(c, "name")) != null;
 					ServerConfig.saveArenas();
-					c.getSource().sendSystemMessage(Component.literal(ok ? "Arena removida." : "Arena não existe.").withStyle(ok ? ChatFormatting.WHITE : ChatFormatting.RED));
+					c.getSource().sendSystemMessage(Component.literal(ok ? "Arena removed." : "No such arena.").withStyle(ok ? ChatFormatting.WHITE : ChatFormatting.RED));
 					return ok ? 1 : 0;
 				})))
 				.then(literal("list").executes(c -> {
-					c.getSource().sendSystemMessage(Component.literal("Arenas: " + (ServerConfig.ARENAS.isEmpty() ? "nenhuma" : String.join(", ", ServerConfig.ARENAS.keySet()))));
+					c.getSource().sendSystemMessage(Component.literal("Arenas: " + (ServerConfig.ARENAS.isEmpty() ? "none" : String.join(", ", ServerConfig.ARENAS.keySet()))));
 					return 1;
 				})))
 			.then(literal("reload").requires(s -> s.hasPermission(2)).executes(c -> {
 				ServerConfig.load();
-				c.getSource().sendSuccess(() -> Component.literal("Config do BlockBeat recarregada."), true);
+				c.getSource().sendSuccess(() -> Component.literal("BlockBeat config reloaded."), true);
 				return 1;
 			}))));
 	}

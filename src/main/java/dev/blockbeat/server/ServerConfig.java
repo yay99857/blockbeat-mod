@@ -46,7 +46,7 @@ public final class ServerConfig {
 				o.addProperty("apiUrl", apiUrl);
 				o.addProperty("serverName", "");
 				o.addProperty("serverSecret", "");
-				o.addProperty("_help", "Cadastre este servidor no painel admin do site para obter serverName/serverSecret; sem eles os scores não são enviados.");
+				o.addProperty("_help", "Scores are only reported to a self-hosted blockbeat-web: register this server in its admin panel to get serverName/serverSecret.");
 				Files.createDirectories(p.getParent());
 				Files.writeString(p, GSON.toJson(o), StandardCharsets.UTF_8);
 			}

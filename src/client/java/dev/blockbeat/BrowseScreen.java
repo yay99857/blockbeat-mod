@@ -43,20 +43,20 @@ public final class BrowseScreen extends Screen {
 	private final List<Item> items = new ArrayList<>();
 	private boolean loaded;
 	private final Set<String> busy = new HashSet<>();
-	private String status = "Carregando…";
+	private String status = "Loading…";
 
 	public BrowseScreen() {
-		super(Component.literal("BlockBeat — Mapas"));
+		super(Component.literal("BlockBeat — Maps"));
 	}
 
 	@Override
 	protected void init() {
 		int w = Math.min(420, width - 20), x0 = (width - w) / 2;
-		search = new EditBox(font, x0, 28, w - 70, 18, Component.literal("Buscar"));
+		search = new EditBox(font, x0, 28, w - 70, 18, Component.literal("Search"));
 		search.setValue(query);
 		search.setMaxLength(100);
 		addRenderableWidget(search);
-		addRenderableWidget(Button.builder(Component.literal("Buscar"), b -> {
+		addRenderableWidget(Button.builder(Component.literal("Search"), b -> {
 			query = search.getValue().trim();
 			page = 1;
 			apply();
@@ -68,7 +68,7 @@ public final class BrowseScreen extends Screen {
 			Item it = items.get(i);
 			int y = 56 + i * 24;
 			boolean have = installed.contains(it.id);
-			String label = busy.contains(it.id) ? "…" : have ? "Instalado" : it.removed ? "Sem áudio" : "Baixar";
+			String label = busy.contains(it.id) ? "…" : have ? "Installed" : it.removed ? "No audio" : "Download";
 			Button b = Button.builder(Component.literal(label), btn -> download(it)).bounds(x0 + w - 66, y, 66, 20).build();
 			b.active = !have && !busy.contains(it.id);
 			addRenderableWidget(b);
@@ -86,8 +86,8 @@ public final class BrowseScreen extends Screen {
 		next.active = page < pages;
 		addRenderableWidget(prev);
 		addRenderableWidget(next);
-		addRenderableWidget(Button.builder(Component.literal("Fechar"), b -> onClose()).bounds(x0 + w - 66, height - 28, 66, 20).build());
-		if (!loaded && status.equals("Carregando…")) fetch();
+		addRenderableWidget(Button.builder(Component.literal("Close"), b -> onClose()).bounds(x0 + w - 66, height - 28, 66, 20).build());
+		if (!loaded && status.equals("Loading…")) fetch();
 	}
 
 	@Override
@@ -111,13 +111,13 @@ public final class BrowseScreen extends Screen {
 			int y = 56 + i * 24;
 			g.fill(x0, y - 1, x0 + w - 70, y + 21, 0x80000000);
 			String line1 = font.plainSubstrByWidth(it.artist + " - " + it.title, w - 78);
-			String line2 = font.plainSubstrByWidth(String.format("%d:%02d · %s · por %s%s", (int) it.duration / 60, (int) it.duration % 60, it.diffs, it.mapper,
-				it.removed ? " · áudio removido" : ""), w - 78);
+			String line2 = font.plainSubstrByWidth(String.format("%d:%02d · %s · by %s%s", (int) it.duration / 60, (int) it.duration % 60, it.diffs, it.mapper,
+				it.removed ? " · audio removed" : ""), w - 78);
 			g.drawString(font, line1, x0 + 4, y + 1, 0xFFFFFFFF, false);
 			g.drawString(font, line2, x0 + 4, y + 11, it.removed ? 0xFFFF8080 : 0xFFAAAAAA, false);
 		}
 		int pages = Math.max(1, (total + PAGE_SIZE - 1) / PAGE_SIZE);
-		g.drawString(font, "Página " + page + "/" + pages + " · " + total + " mapas", x0 + 70, height - 22, 0xFFAAAAAA, false);
+		g.drawString(font, "Page " + page + "/" + pages + " · " + total + " maps", x0 + 70, height - 22, 0xFFAAAAAA, false);
 		if (!status.isEmpty()) g.drawCenteredString(font, status, width / 2, height - 44, 0xFFFFD23F);
 	}
 
@@ -126,13 +126,13 @@ public final class BrowseScreen extends Screen {
 	}
 
 	private void fetch() {
-		status = "Carregando…";
+		status = "Loading…";
 		String url = BlockBeatClient.apiUrl() + "/api/v1/maps.json";
 		HTTP.sendAsync(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(15)).GET().build(), HttpResponse.BodyHandlers.ofString())
 			.whenComplete((r, e) -> Minecraft.getInstance().execute(() -> {
 				all.clear();
 				if (e != null || r.statusCode() != 200) {
-					status = "Não consegui falar com " + BlockBeatClient.apiUrl() + (e != null ? "" : " (HTTP " + r.statusCode() + ")");
+					status = "Couldn't reach " + BlockBeatClient.apiUrl() + (e != null ? "" : " (HTTP " + r.statusCode() + ")");
 					items.clear();
 					rebuildWidgets();
 					return;
@@ -155,7 +155,7 @@ public final class BrowseScreen extends Screen {
 					loaded = true;
 					apply();
 				} catch (RuntimeException ex) {
-					status = "Resposta inválida do site.";
+					status = "Invalid response from the site.";
 					items.clear();
 					rebuildWidgets();
 				}
@@ -176,7 +176,7 @@ public final class BrowseScreen extends Screen {
 		int pages = Math.max(1, (total + PAGE_SIZE - 1) / PAGE_SIZE);
 		page = Math.max(1, Math.min(page, pages));
 		items.addAll(hits.subList((page - 1) * PAGE_SIZE, Math.min(total, page * PAGE_SIZE)));
-		status = !loaded ? status : items.isEmpty() ? "Nenhum mapa encontrado." : "";
+		status = !loaded ? status : items.isEmpty() ? "No maps found." : "";
 		rebuildWidgets();
 	}
 
@@ -193,7 +193,7 @@ public final class BrowseScreen extends Screen {
 
 	private void download(Item it) {
 		busy.add(it.id);
-		status = "Baixando " + it.title + "…";
+		status = "Downloading " + it.title + "…";
 		rebuildWidgets();
 		Path dir = MapStore.mapsDir();
 		Path tmp = dir.resolve(it.id + ".bbmap.part");
@@ -202,15 +202,15 @@ public final class BrowseScreen extends Screen {
 		HTTP.sendAsync(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofMinutes(2)).GET().build(), HttpResponse.BodyHandlers.ofFile(tmp))
 			.whenComplete((r, e) -> {
 				String msg;
-				if (e != null) msg = "Falha no download: " + e.getMessage();
-				else if (r.statusCode() != 200) msg = r.statusCode() == 451 ? "Áudio removido a pedido do detentor dos direitos." : "Falha no download (HTTP " + r.statusCode() + ")";
+				if (e != null) msg = "Download failed: " + e.getMessage();
+				else if (r.statusCode() != 200) msg = r.statusCode() == 451 ? "Audio removed at the rights holder's request." : "Download failed (HTTP " + r.statusCode() + ")";
 				else {
 					try {
 						dev.blockbeat.map.BbMap.read(tmp); // validate before installing
 						Files.move(tmp, out, StandardCopyOption.REPLACE_EXISTING);
-						msg = "Instalado: " + it.title + (it.removed ? " (sem áudio: coloque o seu)" : "");
+						msg = "Installed: " + it.title + (it.removed ? " (no audio)" : "");
 					} catch (Exception ex) {
-						msg = "Pacote inválido: " + ex.getMessage();
+						msg = "Invalid package: " + ex.getMessage();
 					}
 				}
 				try {

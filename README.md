@@ -1,77 +1,77 @@
 # BlockBeat (mod)
 
-Fabric 1.21.1 · ritmo + mira em primeira pessoa. Blocos de concreto aparecem no ritmo da música,
-um quadrado encolhe até cada bloco e você clica com a mira do Minecraft no tempo certo.
-Solo, autoplay e **duelos 1x1 com plateia** em servidores.
+Fabric 1.21.1 · first-person rhythm + aim. Concrete blocks appear to the beat of the song,
+a square shrinks onto each block and you click it with the Minecraft crosshair at the right time.
+Solo, autoplay and **1v1 duels with spectators** on servers.
 
-O contrato entre mod, site e editor está em [`docs/SPEC.md`](docs/SPEC.md) (formato `.bbmap` + API).
+The contract between the mod, the site and the editor is in [`docs/SPEC.md`](docs/SPEC.md) (`.bbmap` format + API).
 
-## Instalação
+## Installation
 
-- **Só jogar sozinho:** o jar no cliente basta.
-- **Duelos:** o jar no **servidor e em todos os clientes**. Mapas (`.bbmap`) ficam em `blockbeat/maps/`
-  do servidor e de quem vai duelar (a plateia só precisa do mapa se quiser ouvir a música).
+- **Solo play only:** the jar on the client is enough.
+- **Duels:** the jar on the **server and on every client**. Maps (`.bbmap`) go in `blockbeat/maps/`
+  on the server and for everyone who will duel (spectators only need the map if they want to hear the song).
 
-## Comandos do cliente (`/blockbeat`)
+## Client commands (`/blockbeat`)
 
-| Comando | O que faz |
+| Command | What it does |
 |---|---|
-| `play <mapa\|música> [dificuldade]` | joga um `.bbmap` (por id/nome) ou uma música solta de `blockbeat/` (mapa gerado na hora) |
-| `auto <mapa\|música> [dificuldade]` | autoplay |
-| `maps` | lista mapas instalados e músicas soltas |
-| `browse` | abre o catálogo do site dentro do jogo e baixa mapas |
-| `export <música>` | gera um `.bbmap` (easy/normal/hard) de uma música solta, para abrir no editor do site |
-| `offset <ms>` | calibra áudio (positivo = notas mais tarde); fica salvo |
-| `api <url>` | endereço do site (padrão `https://yay99857.github.io/blockbeat`) |
-| `stop` | para |
+| `play <map\|song> [difficulty]` | plays a `.bbmap` (by id/name) or a loose song from `blockbeat/` (map generated on the fly) |
+| `auto <map\|song> [difficulty]` | autoplay |
+| `maps` | lists installed maps and loose songs |
+| `browse` | opens the site's catalog in-game and downloads maps |
+| `export <song>` | generates a `.bbmap` (easy/normal/hard) from a loose song, to open in the site's editor |
+| `offset <ms>` | audio calibration (positive = later notes); saved |
+| `api <url>` | site address (default `https://yay99857.github.io/blockbeat`) |
+| `stop` | stops |
 
-Controles: clique esquerdo/direito ou **Z/X**; **R** reinicia (solo); **Esc** pausa (solo).
+Controls: left/right click or **Z/X**; **R** restarts (solo); **Esc** pauses (solo).
 
-Áudio: MP3 e OGG direto; qualquer outro formato (AAC/M4A, WAV, FLAC…) é convertido com **ffmpeg** se estiver no PATH.
+Audio: MP3 and OGG directly; any other format (AAC/M4A, WAV, FLAC…) is converted with **ffmpeg** if it is on the PATH.
 
-## Duelos (`/bbduel`, comando do servidor)
+## Duels (`/bbduel`, server command)
 
-| Comando | O que faz |
+| Command | What it does |
 |---|---|
-| `challenge <jogador> <mapa> [dificuldade] [arena]` | confere se os dois têm a música e desafia; o outro recebe **[Aceitar] [Recusar]** clicáveis, ou **[Baixar e aceitar]** se ainda não tiver a música (mapas do site) |
-| `accept` / `decline` | responde ao desafio |
-| `leave` | desiste do duelo |
-| `fetch <mapa>` | baixa do site a música de um mapa do servidor (o convite já faz isso sozinho ao aceitar) |
-| `maps` | mapas no servidor |
-| `arena set <nome>` (op) | salva uma arena onde você está: os duelistas ficam 13 blocos à esquerda/direita, olhando para frente |
-| `arena remove <nome>` / `arena list` (op) | gerencia arenas |
-| `reload` (op) | recarrega `blockbeat/server.json` e `arenas.json` |
+| `challenge <player> <map> [difficulty] [arena]` | checks that both players have the song and sends the challenge; the other player gets clickable **[Accept] [Decline]**, or **[Download and accept]** if they don't have the song yet (site maps) |
+| `accept` / `decline` | answers the challenge |
+| `leave` | forfeits the duel |
+| `fetch <map>` | downloads the song for a server map from the site (the invite already does this when accepted) |
+| `maps` | maps on the server |
+| `arena set <name>` (op) | saves an arena where you stand: duelists are placed 13 blocks to the left/right, facing forward |
+| `arena remove <name>` / `arena list` (op) | manages arenas |
+| `reload` (op) | reloads `blockbeat/server.json` and `arenas.json` |
 
-Durante o duelo:
-- o servidor sincroniza o relógio com cada cliente (ping com o menor RTT) e marca o início para todos ao mesmo tempo;
-- cada duelista julga localmente (precisão de frame) e envia cada nota ao servidor, que confere se o tempo é plausível,
-  mantém o placar oficial e repassa tudo para quem está a até 96 blocos;
-- **a plateia vê**: os blocos de cada duelista flutuando na frente dele e quebrando a cada acerto, o duelista com os braços
-  levantados segurando uma **tela holográfica** (minimapa das próximas notas + combo), um "soco" a cada acerto,
-  placar acima da cabeça e a barra de quem está ganhando no topo da tela;
-- no fim: vencedor no chat e na tela; com `server.json` configurado, os scores vão para o ranking do site (HMAC).
+During a duel:
+- the server syncs its clock with each client (the ping with the lowest RTT) and schedules the start for everyone at the same moment;
+- each duelist judges locally (frame-accurate) and sends every note to the server, which checks the timing is plausible,
+  keeps the official scoreboard and relays everything to players within 96 blocks;
+- **spectators see**: each duelist's blocks floating in front of them and breaking on every hit, the duelist with arms
+  raised holding a **holographic screen** (minimap of upcoming notes + combo), a "punch" on every hit,
+  the score above their head and a bar at the top of the screen showing who is winning;
+- at the end: the winner in chat and on screen; with `server.json` configured, scores go to the site's leaderboard (HMAC).
 
-`blockbeat/server.json` (servidor):
+`blockbeat/server.json` (server):
 
 ```json
-{ "apiUrl": "https://seu-site", "serverName": "nome-cadastrado-no-painel", "serverSecret": "segredo-do-painel" }
+{ "apiUrl": "https://your-site", "serverName": "name-registered-in-the-panel", "serverSecret": "secret-from-the-panel" }
 ```
 
-## Desenvolvimento
+## Development
 
-Requer Java 21.
+Requires Java 21.
 
 ```
-./gradlew runClient        # Minecraft com o mod
-./gradlew runAutotest      # solo: cria um mundo, joga 45 s em autoplay, screenshots em run/screenshots, fecha
+./gradlew runClient        # Minecraft with the mod
+./gradlew runAutotest      # solo: creates a world, plays 45 s on autoplay, screenshots in run/screenshots, closes
 ./gradlew printClientLaunch && python tools/duel_autotest.py
-                           # duelo: 3 clientes (Host abre LAN, Guest e Spectator entram), screenshots em run-duel/<papel>/screenshots
-./gradlew build            # jar em build/libs/
+                           # duel: 3 clients (Host opens LAN, Guest and Spectator join), screenshots in run-duel/<role>/screenshots
+./gradlew build            # jar in build/libs/
 ```
 
-## Estrutura
+## Structure
 
-- `src/main` (cliente + servidor): `map/BbMap` (formato), `net/Net` (pacotes), `server/DuelManager` (duelos),
-  `server/ScoreReporter` (envio assinado de scores), `Scoring` (janelas e pontuação).
-- `src/client`: `Game` (partida local), `ClientDuels` (relógio, plateia, painel, placar), `NoteRenderer`,
-  `SongPlayer` (OpenAL), `AudioDecoder`, `BeatmapGenerator`, `BrowseScreen`, mixins de entrada/música/pose.
+- `src/main` (client + server): `map/BbMap` (format), `net/Net` (packets), `server/DuelManager` (duels),
+  `server/ScoreReporter` (signed score submission), `Scoring` (windows and scoring).
+- `src/client`: `Game` (local match), `ClientDuels` (clock, spectators, panel, scoreboard), `NoteRenderer`,
+  `SongPlayer` (OpenAL), `AudioDecoder`, `BeatmapGenerator`, `BrowseScreen`, input/music/pose mixins.

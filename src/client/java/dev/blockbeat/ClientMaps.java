@@ -26,10 +26,10 @@ public final class ClientMaps {
 		}
 		try {
 			byte[] bytes = BbMap.readAudio(e.path(), e.map());
-			if (bytes == null) throw new IOException("O pacote " + e.path().getFileName() + " não tem áudio (removido a pedido do detentor dos direitos?)");
+			if (bytes == null) throw new IOException("Package " + e.path().getFileName() + " has no audio (removed at the rights holder's request?)");
 			String sha = BbMap.sha256(bytes);
 			if (!e.map().audioSha256().isEmpty() && !sha.equalsIgnoreCase(e.map().audioSha256())) {
-				throw new IOException("Áudio de " + e.path().getFileName() + " não confere com o sha256 do mapa");
+				throw new IOException("Audio of " + e.path().getFileName() + " doesn't match the map's sha256");
 			}
 			Path cacheDir = MapStore.root().resolve(".cache");
 			Files.createDirectories(cacheDir);
@@ -72,13 +72,13 @@ public final class ClientMaps {
 		try {
 			base = java.net.URI.create(apiUrl.replaceAll("/+$", ""));
 		} catch (IllegalArgumentException ex) {
-			throw new IOException("endereço do site inválido");
+			throw new IOException("invalid site address");
 		}
 		String scheme = String.valueOf(base.getScheme()).toLowerCase(Locale.ROOT), host = String.valueOf(base.getHost()).toLowerCase(Locale.ROOT);
 		boolean local = host.equals("localhost") || host.equals("127.0.0.1") || host.equals("[::1]") || host.equals("::1");
-		if (!scheme.equals("https") && !(scheme.equals("http") && local)) throw new IOException("o site precisa usar https");
-		if (!mapId.matches("[a-z0-9-]{4,32}")) throw new IOException("id de mapa inválido");
-		if (!expectedSha.matches("[0-9a-fA-F]{64}")) throw new IOException("o mapa não tem sha256 de áudio");
+		if (!scheme.equals("https") && !(scheme.equals("http") && local)) throw new IOException("the site must use https");
+		if (!mapId.matches("[a-z0-9-]{4,32}")) throw new IOException("invalid map id");
+		if (!expectedSha.matches("[0-9a-fA-F]{64}")) throw new IOException("the map has no audio sha256");
 
 		Path dir = MapStore.mapsDir();
 		Path tmp = dir.resolve(mapId + ".bbmap.part"), out = dir.resolve(mapId + ".bbmap");
@@ -87,28 +87,28 @@ public final class ClientMaps {
 				.timeout(java.time.Duration.ofMinutes(3)).GET().build();
 			var r = HTTP.send(req, java.net.http.HttpResponse.BodyHandlers.ofInputStream());
 			try (java.io.InputStream in = r.body()) {
-				if (r.statusCode() == 451) throw new IOException("o áudio foi removido do site a pedido do detentor dos direitos");
-				if (r.statusCode() == 404) throw new IOException("o mapa não existe no site " + host);
-				if (r.statusCode() != 200) throw new IOException("o site respondeu HTTP " + r.statusCode());
+				if (r.statusCode() == 451) throw new IOException("the audio was removed from the site at the rights holder's request");
+				if (r.statusCode() == 404) throw new IOException("the map doesn't exist on the site " + host);
+				if (r.statusCode() != 200) throw new IOException("the site answered HTTP " + r.statusCode());
 				try (java.io.OutputStream o = Files.newOutputStream(tmp)) {
 					byte[] buf = new byte[1 << 16];
 					long total = 0;
 					for (int n; (n = in.read(buf)) > 0; ) {
 						total += n;
-						if (total > MAX_DOWNLOAD) throw new IOException("pacote grande demais");
+						if (total > MAX_DOWNLOAD) throw new IOException("package too large");
 						o.write(buf, 0, n);
 					}
 				}
 			}
 			BbMap map = BbMap.read(tmp);
 			byte[] audio = BbMap.readAudio(tmp, map);
-			if (audio == null) throw new IOException("o pacote veio sem áudio");
-			if (!BbMap.sha256(audio).equalsIgnoreCase(expectedSha)) throw new IOException("o áudio baixado não é o mesmo do servidor");
+			if (audio == null) throw new IOException("the package came without audio");
+			if (!BbMap.sha256(audio).equalsIgnoreCase(expectedSha)) throw new IOException("the downloaded audio is not the same as the server's");
 			Files.move(tmp, out, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
 			return out;
 		} catch (InterruptedException ex) {
 			Thread.currentThread().interrupt();
-			throw new IOException("download interrompido");
+			throw new IOException("download interrupted");
 		} finally {
 			Files.deleteIfExists(tmp);
 		}

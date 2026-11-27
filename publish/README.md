@@ -1,36 +1,42 @@
-# Publicar uma versão
+# Publishing a release
 
-Tudo aqui precisa da **sua** conta; nada é enviado sem você rodar os comandos.
+Everything here needs **your** account; nothing is uploaded unless you run the commands.
 
-## Uma vez só
+## One-time setup
 
-1. **Desbloquear o GitHub** (Settings → Billing): o Actions está bloqueado na conta e, sem ele, o site
-   `https://yay99857.github.io/blockbeat` não publica. Depois: `gh workflow run pages.yml -R yay99857/blockbeat`.
+1. **Unblock GitHub** (Settings → Billing): Actions is blocked on the account and, without it, the site
+   `https://yay99857.github.io/blockbeat` does not publish. Then: `gh workflow run pages.yml -R yay99857/blockbeat`.
 2. **Modrinth** (https://modrinth.com/dashboard/projects → Create a project):
-   nome `BlockBeat`, slug `blockbeat`, licença MIT, categorias *Game Mechanics* / *Minigame*, ambiente *client + server (optional)*.
-   Cole `publish/DESCRIPTION.md` como descrição (o Gradle também sincroniza) e envie as imagens de `publish/gallery/`.
-   Gere um token em Settings → PATs com permissão de criar versões.
-3. **CurseForge** (https://authors.curseforge.com → Create Project, categoria Minecraft → Mods):
-   mesma descrição e galeria. O número do projeto vai em `curseforge_id` no `gradle.properties`.
-   Token em https://legacy.curseforge.com/account/api-tokens.
+   name `BlockBeat`, slug `blockbeat`, MIT license, categories *Game Mechanics* / *Minigame*, environment *client + server (optional)*.
+   Paste `publish/DESCRIPTION.md` as the description (Gradle also syncs it) and upload the images from `publish/gallery/`.
+   Generate a token under Settings → PATs with permission to create versions.
+3. **CurseForge** (https://authors.curseforge.com → Create Project, category Minecraft → Mods):
+   same description and gallery. The project number goes in `curseforge_id` in `gradle.properties`.
+   Token at https://legacy.curseforge.com/account/api-tokens.
 
-## A cada versão
+## Every release
 
-1. Suba `version` no `gradle.properties` e escreva a seção `## <versão>` no `CHANGELOG.md`.
-2. `./gradlew build` e teste (`python tools/solo_autotest.py <mapa>`, `python tools/duel_autotest.py --map <mapa.bbmap>`).
-3. No PowerShell:
+1. Bump `version` in `gradle.properties` and write the `## <version>` section in `CHANGELOG.md`.
+2. `./gradlew build` and test (`python tools/solo_autotest.py <map>`, `python tools/duel_autotest.py --map <map.bbmap>`).
+3. In PowerShell:
 
    ```
    $env:MODRINTH_TOKEN = "..."; $env:CURSEFORGE_TOKEN = "..."
    ./gradlew publishMods
    ```
 
-   `publishMods` envia o jar ao Modrinth (e sincroniza a descrição) e ao CurseForge. Sem `curseforge_id`
-   ou sem o token do CurseForge, essa parte é pulada com aviso. Os tokens nunca vão para arquivos do projeto.
+   `publishMods` uploads the jar to Modrinth (and syncs the description) and to CurseForge. Without `curseforge_id`
+   or without the CurseForge token, that part is skipped with a warning. The tokens never go into project files.
 
-## Antes do primeiro lançamento (recomendado)
+## Gallery and trailer
 
-- **Capturas de verdade:** as imagens em `publish/gallery/` vêm dos autotestes e mostram "AUTOPLAY". Uma partida real
-  e um GIF de 10–15 s de um duelo vendem muito mais.
-- **Inglês no jogo:** as mensagens do mod estão só em português; o público do Modrinth/CurseForge é majoritariamente
-  em inglês. Vale mover os textos para arquivos de idioma (`en_us` + `pt_br`).
+`publish/gallery/` has `duel.gif` (10 s, use it as the cover/first image), `duel.png` and `duel-sliders.png`.
+`publish/duel-full.mp4` (not in git) is the whole duel for a video/YouTube upload.
+
+They were recorded by the spectator of the duel autotest with two **simulated** players (`HumanBot`: reaction time,
+inertial aim, timing spread, occasional misses) — no real people played. To record again:
+
+```
+./gradlew build printClientLaunch
+python tools/duel_autotest.py --map <map.bbmap> --human --record   # frames in run-duel/frames (20 fps, 1280x720)
+```

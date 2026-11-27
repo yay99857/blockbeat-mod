@@ -122,7 +122,7 @@ public record BbMap(String id, String title, String artist, String mapper, Strin
 	public static BbMap read(Path zip) throws IOException {
 		try (ZipFile zf = new ZipFile(zip.toFile())) {
 			ZipEntry e = zf.getEntry("map.json");
-			if (e == null) throw new IOException("map.json ausente em " + zip.getFileName());
+			if (e == null) throw new IOException("map.json missing in " + zip.getFileName());
 			try (InputStream in = zf.getInputStream(e)) {
 				return parse(new String(in.readNBytes(4 << 20), StandardCharsets.UTF_8));
 			}
@@ -152,7 +152,7 @@ public record BbMap(String id, String title, String artist, String mapper, Strin
 	public static BbMap parse(String json) throws IOException {
 		try {
 			JsonObject o = JsonParser.parseString(json).getAsJsonObject();
-			if (o.has("format") && o.get("format").getAsInt() != 1) throw new IOException("format não suportado: " + o.get("format"));
+			if (o.has("format") && o.get("format").getAsInt() != 1) throw new IOException("unsupported format: " + o.get("format"));
 			JsonObject audio = o.getAsJsonObject("audio");
 			List<Diff> diffs = new ArrayList<>();
 			for (JsonElement de : o.getAsJsonArray("difficulties")) {
@@ -162,7 +162,7 @@ public record BbMap(String id, String title, String artist, String mapper, Strin
 				for (JsonElement ne : d.getAsJsonArray("notes")) {
 					JsonObject n = ne.getAsJsonObject();
 					double t = n.get("t").getAsDouble();
-					if (t < last) throw new IOException("notas fora de ordem em " + str(d, "id", "?"));
+					if (t < last) throw new IOException("notes out of order in " + str(d, "id", "?"));
 					last = t;
 					float yaw = clamp(n.get("yaw").getAsFloat(), -90, 90), pitch = clamp(n.get("pitch").getAsFloat(), -60, 60);
 					notes.add(new Note(t, yaw, pitch, notes.isEmpty() || (n.has("nc") && n.get("nc").getAsBoolean()),
@@ -171,7 +171,7 @@ public record BbMap(String id, String title, String artist, String mapper, Strin
 				diffs.add(new Diff(str(d, "id", "d" + diffs.size()), str(d, "name", str(d, "id", "?")),
 					d.has("approach") ? Math.max(0.3, Math.min(3.0, d.get("approach").getAsDouble())) : 1.0, List.copyOf(notes)));
 			}
-			if (diffs.isEmpty()) throw new IOException("mapa sem dificuldades");
+			if (diffs.isEmpty()) throw new IOException("map has no difficulties");
 			return new BbMap(str(o, "id", "local"), str(o, "title", "?"), str(o, "artist", "?"), str(o, "mapper", "?"),
 				str(audio, "file", "audio.ogg"), str(audio, "sha256", ""), audio.has("duration") ? audio.get("duration").getAsDouble() : 0,
 				audio.has("previewTime") ? audio.get("previewTime").getAsDouble() : 0, o.has("offsetMs") ? o.get("offsetMs").getAsInt() : 0,
@@ -179,13 +179,13 @@ public record BbMap(String id, String title, String artist, String mapper, Strin
 		} catch (IOException e) {
 			throw e;
 		} catch (RuntimeException e) {
-			throw new IOException("map.json inválido: " + e.getMessage(), e);
+			throw new IOException("invalid map.json: " + e.getMessage(), e);
 		}
 	}
 
 	static Slider parseSlider(JsonObject o, float headYaw, float headPitch) throws IOException {
 		JsonArray path = o.getAsJsonArray("path");
-		if (path == null || path.size() < 2) throw new IOException("slider sem caminho");
+		if (path == null || path.size() < 2) throw new IOException("slider without a path");
 		int n = Math.min(path.size(), Slider.MAX_POINTS);
 		float[] ys = new float[n], ps = new float[n];
 		for (int i = 0; i < n; i++) {
@@ -197,7 +197,7 @@ public record BbMap(String id, String title, String artist, String mapper, Strin
 		ps[0] = headPitch;
 		int slides = o.has("slides") ? Math.max(1, Math.min(64, o.get("slides").getAsInt())) : 1;
 		double dur = o.get("duration").getAsDouble();
-		if (!(dur > 0.02 && dur < 120)) throw new IOException("duração de slider inválida: " + dur);
+		if (!(dur > 0.02 && dur < 120)) throw new IOException("invalid slider duration: " + dur);
 		float[] ticks = new float[0];
 		if (o.has("ticks")) {
 			JsonArray ta = o.getAsJsonArray("ticks");

@@ -7,7 +7,8 @@
 	"authors": ["yay1147"],
 	"contact": {
 		"homepage": "https://yay99857.github.io/blockbeat/",
-		"issues": "https://github.com/yay99857/blockbeat/issues"
+		"sources": "https://github.com/yay99857/blockbeat-mod",
+		"issues": "https://github.com/yay99857/blockbeat-mod/issues"
 	},
 	"license": "MIT",
 	"icon": "assets/blockbeat/icon.png",

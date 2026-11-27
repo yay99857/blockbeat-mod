@@ -65,7 +65,7 @@ public final class BlockBeatClient implements ClientModInitializer {
 			.then(playCommand("auto", true))
 			.then(literal("stop").executes(c -> {
 				if (Game.current != null && Game.current.duel) {
-					c.getSource().sendError(Component.literal("Num duelo, use /bbduel leave"));
+					c.getSource().sendError(Component.literal("In a duel, use /bbduel leave"));
 					return 0;
 				}
 				Game.stop();
@@ -82,8 +82,8 @@ public final class BlockBeatClient implements ClientModInitializer {
 					sb.setLength(sb.length() - 1);
 					sb.append("]§r");
 				}
-				for (String s : songs) sb.append("\n§b").append(s).append("§7 (música solta: mapa gerado na hora)");
-				c.getSource().sendFeedback(msg(sb.isEmpty() ? "Nada ainda. Use /blockbeat browse ou coloque músicas em " + songsDir.toAbsolutePath() : "Mapas e músicas:" + sb));
+				for (String s : songs) sb.append("\n§b").append(s).append("§7 (loose song: map generated on the fly)");
+				c.getSource().sendFeedback(msg(sb.isEmpty() ? "Nothing yet. Use /blockbeat browse or put songs in " + songsDir.toAbsolutePath() : "Maps and songs:" + sb));
 				return 1;
 			}))
 			.then(literal("browse").executes(c -> {
@@ -93,10 +93,10 @@ public final class BlockBeatClient implements ClientModInitializer {
 			.then(literal("export").then(argument("song", StringArgumentType.string()).suggests(SONGS).executes(c -> {
 				Path song = songsDir.resolve(StringArgumentType.getString(c, "song")).normalize();
 				if (!song.startsWith(songsDir) || !Files.isRegularFile(song)) {
-					c.getSource().sendError(Component.literal("Música não encontrada."));
+					c.getSource().sendError(Component.literal("Song not found."));
 					return 0;
 				}
-				c.getSource().sendFeedback(msg("Gerando mapa…"));
+				c.getSource().sendFeedback(msg("Generating map…"));
 				Minecraft mc = Minecraft.getInstance();
 				CompletableFuture.supplyAsync(() -> {
 					try {
@@ -107,13 +107,13 @@ public final class BlockBeatClient implements ClientModInitializer {
 				}, Util.backgroundExecutor()).whenComplete((p, err) -> mc.execute(() -> {
 					if (mc.player == null) return;
 					if (err != null) mc.player.displayClientMessage(Component.literal("[BlockBeat] Erro: " + rootMessage(err)).withStyle(ChatFormatting.RED), false);
-					else mc.player.displayClientMessage(msg("Mapa salvo: " + p.getFileName() + " (abra no editor do site para ajustar e enviar)"), false);
+					else mc.player.displayClientMessage(msg("Map saved: " + p.getFileName() + " (tweak it and submit it to the catalogue)"), false);
 				}));
 				return 1;
 			})))
 			.then(literal("offset")
 				.executes(c -> {
-					c.getSource().sendFeedback(msg("Offset atual: " + Game.offsetMs + " ms (positivo = notas mais tarde)"));
+					c.getSource().sendFeedback(msg("Current offset: " + Game.offsetMs + " ms (positive = notes later)"));
 					return 1;
 				})
 				.then(argument("ms", IntegerArgumentType.integer(-300, 300)).executes(c -> {
@@ -124,15 +124,15 @@ public final class BlockBeatClient implements ClientModInitializer {
 				})))
 			.then(literal("size")
 				.executes(c -> {
-					c.getSource().sendFeedback(msg(String.format(java.util.Locale.ROOT, "Tamanho das notas (solo): %.2f blocos (padrão %.2f). Duelos usam sempre o padrão.",
+					c.getSource().sendFeedback(msg(String.format(java.util.Locale.ROOT, "Note size (solo): %.2f blocks (default %.2f). Duels always use the default.",
 						Game.soloSize, NoteRenderer.DEFAULT_SIZE)));
 					return 1;
 				})
-				.then(argument("blocos", com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(NoteRenderer.MIN_SIZE, NoteRenderer.MAX_SIZE)).executes(c -> {
-					Game.soloSize = com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(c, "blocos");
+				.then(argument("blocks", com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(NoteRenderer.MIN_SIZE, NoteRenderer.MAX_SIZE)).executes(c -> {
+					Game.soloSize = com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(c, "blocks");
 					if (Game.current != null && !Game.current.duel) NoteRenderer.SIZE = Game.soloSize;
 					saveConfig();
-					c.getSource().sendFeedback(msg(String.format(java.util.Locale.ROOT, "Tamanho das notas = %.2f blocos (vale no solo)", Game.soloSize)));
+					c.getSource().sendFeedback(msg(String.format(java.util.Locale.ROOT, "Note size = %.2f blocks (solo play)", Game.soloSize)));
 					return 1;
 				})))
 			.then(literal("api")
@@ -234,7 +234,7 @@ public final class BlockBeatClient implements ClientModInitializer {
 
 	private static int run(CommandContext<FabricClientCommandSource> c, boolean auto, String diff) {
 		if (Game.current != null && Game.current.duel && !Game.current.finished) {
-			c.getSource().sendError(Component.literal("Você está num duelo."));
+			c.getSource().sendError(Component.literal("You're in a duel."));
 			return 0;
 		}
 		return load(StringArgumentType.getString(c, "map"), diff, auto) ? 1 : 0;
@@ -255,7 +255,7 @@ public final class BlockBeatClient implements ClientModInitializer {
 		MapStore.Entry entry = MapStore.find(key);
 		Path song = entry == null ? songsDir.resolve(key).normalize() : null;
 		if (entry == null && (!song.startsWith(songsDir) || !Files.isRegularFile(song))) {
-			if (mc.player != null) mc.player.displayClientMessage(Component.literal("[BlockBeat] Não encontrei \"" + key + "\" (veja /blockbeat maps)").withStyle(ChatFormatting.RED), false);
+			if (mc.player != null) mc.player.displayClientMessage(Component.literal("[BlockBeat] Couldn't find \"" + key + "\" (see /blockbeat maps)").withStyle(ChatFormatting.RED), false);
 			return false;
 		}
 		loading = true;
@@ -263,7 +263,7 @@ public final class BlockBeatClient implements ClientModInitializer {
 		lastDiff = diff;
 		lastAuto = auto;
 		Game.stop();
-		if (mc.player != null) mc.player.displayClientMessage(msg("Carregando " + key + "…"), false);
+		if (mc.player != null) mc.player.displayClientMessage(msg("Loading " + key + "…"), false);
 		CompletableFuture.supplyAsync(() -> {
 			try {
 				if (entry != null) {
@@ -290,7 +290,7 @@ public final class BlockBeatClient implements ClientModInitializer {
 			BbMap.Diff d = (BbMap.Diff) res[1];
 			AudioData audio = (AudioData) res[2];
 			Game.start(Game.solo(title, d.name(), audio, d, (Integer) res[3], auto));
-			mc.player.displayClientMessage(msg(String.format("%s · %s · %d notas · %d:%02d%s", title, d.name(), d.notes().size(),
+			mc.player.displayClientMessage(msg(String.format("%s · %s · %d notes · %d:%02d%s", title, d.name(), d.notes().size(),
 				(int) audio.duration() / 60, (int) audio.duration() % 60, auto ? " · autoplay" : "")), false);
 		}));
 		return true;

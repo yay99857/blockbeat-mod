@@ -71,16 +71,16 @@ public final class AudioDecoder {
 			p = new ProcessBuilder("ffmpeg", "-v", "error", "-y", "-i", src.toAbsolutePath().toString(), "-vn", "-c:a", "libvorbis", "-q:a", "6", tmp.toAbsolutePath().toString())
 				.redirectErrorStream(true).start();
 		} catch (IOException e) {
-			throw new IOException("Formato não suportado em " + src.getFileName()
-				+ " (não é MP3/OGG de verdade). Instale o ffmpeg ou converta para .ogg.", e);
+			throw new IOException("Unsupported format in " + src.getFileName()
+				+ " (not a real MP3/OGG). Install ffmpeg or convert it to .ogg.", e);
 		}
 		String log;
 		try {
 			log = new String(p.getInputStream().readAllBytes()).trim();
-			if (p.waitFor() != 0 || !Files.isRegularFile(tmp) || Files.size(tmp) == 0) throw new IOException("ffmpeg falhou ao converter " + src.getFileName() + ": " + log);
+			if (p.waitFor() != 0 || !Files.isRegularFile(tmp) || Files.size(tmp) == 0) throw new IOException("ffmpeg failed to convert " + src.getFileName() + ": " + log);
 		} catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
-			throw new IOException("Conversão interrompida", e);
+			throw new IOException("Conversion interrupted", e);
 		}
 	}
 
@@ -107,9 +107,9 @@ public final class AudioDecoder {
 					bitstream.closeFrame();
 				}
 			} catch (BitstreamException e) {
-				if (len == 0) throw new IOException("MP3 inválido: " + e.getMessage(), e);
+				if (len == 0) throw new IOException("Invalid MP3: " + e.getMessage(), e);
 			}
-			if (len == 0) throw new IOException("MP3 sem áudio: " + path.getFileName());
+			if (len == 0) throw new IOException("MP3 without audio: " + path.getFileName());
 			return new AudioData(Arrays.copyOf(pcm, len), channels, rate);
 		}
 	}
@@ -126,7 +126,7 @@ public final class AudioDecoder {
 				holder[0][len[0]++] = (short) Math.max(-32768, Math.min(32767, Math.round(f * 32767f)));
 			})) {
 			}
-			if (len[0] == 0) throw new IOException("OGG sem áudio: " + path.getFileName());
+			if (len[0] == 0) throw new IOException("OGG without audio: " + path.getFileName());
 			return new AudioData(Arrays.copyOf(holder[0], len[0]), fmt.getChannels(), (int) fmt.getSampleRate());
 		}
 	}

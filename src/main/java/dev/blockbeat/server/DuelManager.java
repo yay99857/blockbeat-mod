@@ -185,11 +185,22 @@ public final class DuelManager {
 
 	static String describe(byte status, String reason) {
 		return switch (status) {
-			case Net.ST_HAVE -> "tem a música";
-			case Net.ST_MISSING -> "não tem a música";
-			case Net.ST_NO_AUDIO -> "tem o mapa, mas sem o áudio";
-			case Net.ST_TIMEOUT -> "não respondeu (mod desatualizado?)";
-			default -> reason.isEmpty() ? "erro" : reason;
+			case Net.ST_HAVE -> "has the song";
+			case Net.ST_MISSING -> "doesn't have the song";
+			case Net.ST_NO_AUDIO -> "has the map but not its audio";
+			case Net.ST_TIMEOUT -> "didn't answer (outdated mod?)";
+			default -> reason.isEmpty() ? "error" : reason;
+		};
+	}
+
+	/** Same as {@link #describe} but for "You ...". */
+	static String describeYou(byte status, String reason) {
+		return switch (status) {
+			case Net.ST_HAVE -> "have the song";
+			case Net.ST_MISSING -> "don't have the song";
+			case Net.ST_NO_AUDIO -> "have the map but not its audio";
+			case Net.ST_TIMEOUT -> "didn't answer (outdated mod?)";
+			default -> reason.isEmpty() ? "hit an error" : "hit an error: " + reason;
 		};
 	}
 
@@ -200,22 +211,22 @@ public final class DuelManager {
 	// ------------------------------------------------------------------ commands
 
 	public static int challenge(ServerPlayer from, ServerPlayer to, String mapKey, String diff, String arena) {
-		if (from == to) return fail(from, "Você não pode desafiar a si mesmo.");
-		if (busy(from.getUUID()) || busy(to.getUUID())) return fail(from, "Alguém já está num duelo (ou preparando um).");
-		if (!ServerPlayNetworking.canSend(to, Net.DuelStartS2C.TYPE)) return fail(from, to.getName().getString() + " não tem o BlockBeat instalado.");
-		if (!ServerPlayNetworking.canSend(from, Net.DuelStartS2C.TYPE)) return fail(from, "Você precisa do BlockBeat instalado.");
-		if (!hasQueries(to)) return fail(from, to.getName().getString() + " está com uma versão antiga do BlockBeat (precisa atualizar o mod).");
-		if (!hasQueries(from)) return fail(from, "Sua versão do BlockBeat é antiga: atualize o mod.");
+		if (from == to) return fail(from, "You can't challenge yourself.");
+		if (busy(from.getUUID()) || busy(to.getUUID())) return fail(from, "Someone is already in a duel (or getting one ready).");
+		if (!ServerPlayNetworking.canSend(to, Net.DuelStartS2C.TYPE)) return fail(from, to.getName().getString() + " doesn't have BlockBeat installed.");
+		if (!ServerPlayNetworking.canSend(from, Net.DuelStartS2C.TYPE)) return fail(from, "You need BlockBeat installed.");
+		if (!hasQueries(to)) return fail(from, to.getName().getString() + " has an old version of BlockBeat (they need to update the mod).");
+		if (!hasQueries(from)) return fail(from, "Your BlockBeat is outdated: please update the mod.");
 		MapStore.Entry e = MapStore.find(mapKey);
-		if (e == null) return fail(from, "Mapa não encontrado no servidor: " + mapKey + " (pasta blockbeat/maps do servidor)");
-		if (arena != null && !ServerConfig.ARENAS.containsKey(arena)) return fail(from, "Arena não existe: " + arena);
+		if (e == null) return fail(from, "Map not found on the server: " + mapKey + " (server's blockbeat/maps folder)");
+		if (arena != null && !ServerConfig.ARENAS.containsKey(arena)) return fail(from, "No such arena: " + arena);
 		BbMap map = e.map();
 		BbMap.Diff d = map.diff(diff);
 		boolean onSite = MapStore.onSite(map) && !ServerConfig.apiUrl.isBlank();
 		UUID fromId = from.getUUID(), toId = to.getUUID();
 		PREPARING.add(fromId);
 		PREPARING.add(toId);
-		from.sendSystemMessage(msg("Conferindo se vocês dois têm a música…"));
+		from.sendSystemMessage(msg("Checking that you both have the song…"));
 		askBoth(from, to, Net.MODE_CHECK, map, QUERY_MS, (sf, rf, st, rt) -> {
 			PREPARING.remove(fromId);
 			PREPARING.remove(toId);
@@ -223,73 +234,73 @@ public final class DuelManager {
 			ServerPlayer f = server.getPlayerList().getPlayer(fromId), t = server.getPlayerList().getPlayer(toId);
 			if (f == null) return;
 			if (t == null) {
-				fail(f, "O jogador desafiado saiu.");
+				fail(f, "The challenged player left.");
 				return;
 			}
 			if (sf != Net.ST_HAVE) {
 				if (onSite) {
 					f.sendSystemMessage(Component.literal("[BlockBeat] ").withStyle(ChatFormatting.GOLD)
-						.append(Component.literal("Você " + describe(sf, rf) + " desse mapa. ").withStyle(ChatFormatting.RED))
-						.append(button("[Baixar]", "/bbduel fetch " + map.id(), ChatFormatting.GREEN)));
+						.append(Component.literal("You " + describeYou(sf, rf) + " for this map. ").withStyle(ChatFormatting.RED))
+						.append(button("[Download]", "/bbduel fetch " + map.id(), ChatFormatting.GREEN)));
 				} else {
-					fail(f, "Você " + describe(sf, rf) + " e esse mapa só existe neste servidor (não está no site), então não dá para baixar.");
+					fail(f, "You " + describeYou(sf, rf) + ", and this map only exists on this server (it's not on the site), so it can't be downloaded.");
 				}
 				return;
 			}
 			boolean needsFetch = st != Net.ST_HAVE;
 			if (needsFetch && !onSite) {
-				fail(f, t.getName().getString() + " " + describe(st, rt) + ", e esse mapa só existe neste servidor (não está no site) — "
-					+ "não há como ele baixar. Escolha um mapa do site.");
+				fail(f, t.getName().getString() + " " + describe(st, rt) + ", and this map only exists on this server (it's not on the site) — "
+					+ "there's no way for them to get it. Pick a map from the site.");
 				return;
 			}
 			if (busy(fromId) || busy(toId)) {
-				fail(f, "Alguém entrou em outro duelo enquanto isso.");
+				fail(f, "Someone joined another duel in the meantime.");
 				return;
 			}
 			INVITES.put(toId, new Invite(fromId, toId, map.id(), d.id(), arena, now() + INVITE_MS, needsFetch));
-			f.sendSystemMessage(msg("Desafio enviado para " + t.getName().getString() + "."
-				+ (needsFetch ? " Ele ainda não tem a música: se aceitar, o mod baixa antes de começar." : "")));
-			var text = msg(f.getName().getString() + " te desafiou: " + map.artist() + " - " + map.title() + " [" + d.name() + "] ");
+			f.sendSystemMessage(msg("Challenge sent to " + t.getName().getString() + "."
+				+ (needsFetch ? " They don't have the song yet: if they accept, the mod downloads it before starting." : "")));
+			var text = msg(f.getName().getString() + " challenged you: " + map.artist() + " - " + map.title() + " [" + d.name() + "] ");
 			if (needsFetch) {
-				text.append(Component.literal("(você ainda não tem essa música — ao aceitar, ela é baixada de " + host(ServerConfig.apiUrl) + ") ")
+				text.append(Component.literal("(you don't have this song yet — accepting downloads it from " + host(ServerConfig.apiUrl) + ") ")
 					.withStyle(ChatFormatting.GRAY));
-				text.append(button("[Baixar e aceitar]", "/bbduel accept", ChatFormatting.GREEN));
+				text.append(button("[Download & accept]", "/bbduel accept", ChatFormatting.GREEN));
 			} else {
-				text.append(button("[Aceitar]", "/bbduel accept", ChatFormatting.GREEN));
+				text.append(button("[Accept]", "/bbduel accept", ChatFormatting.GREEN));
 			}
-			t.sendSystemMessage(text.append(" ").append(button("[Recusar]", "/bbduel decline", ChatFormatting.RED)));
+			t.sendSystemMessage(text.append(" ").append(button("[Decline]", "/bbduel decline", ChatFormatting.RED)));
 		});
 		return 1;
 	}
 
 	public static int decline(ServerPlayer p) {
 		Invite inv = INVITES.remove(p.getUUID());
-		if (inv == null) return fail(p, "Nenhum desafio pendente.");
+		if (inv == null) return fail(p, "No pending challenge.");
 		ServerPlayer from = p.server.getPlayerList().getPlayer(inv.from());
-		if (from != null) from.sendSystemMessage(msg(p.getName().getString() + " recusou o desafio."));
-		p.sendSystemMessage(msg("Desafio recusado."));
+		if (from != null) from.sendSystemMessage(msg(p.getName().getString() + " declined the challenge."));
+		p.sendSystemMessage(msg("Challenge declined."));
 		return 1;
 	}
 
 	public static int accept(ServerPlayer p) {
 		Invite inv = INVITES.remove(p.getUUID());
-		if (inv == null || inv.expires() < now()) return fail(p, "Nenhum desafio pendente (ou expirou).");
+		if (inv == null || inv.expires() < now()) return fail(p, "No pending challenge (or it expired).");
 		MinecraftServer server = p.server;
 		ServerPlayer from = server.getPlayerList().getPlayer(inv.from());
-		if (from == null) return fail(p, "O desafiante saiu.");
-		if (busy(from.getUUID()) || busy(p.getUUID())) return fail(p, "Alguém já está num duelo.");
+		if (from == null) return fail(p, "The challenger left.");
+		if (busy(from.getUUID()) || busy(p.getUUID())) return fail(p, "Someone is already in a duel.");
 		MapStore.Entry e = MapStore.find(inv.mapKey());
-		if (e == null) return fail(p, "O mapa sumiu do servidor.");
+		if (e == null) return fail(p, "The map is gone from the server.");
 		BbMap map = e.map();
 		UUID fromId = from.getUUID(), toId = p.getUUID();
 		PREPARING.add(fromId);
 		PREPARING.add(toId);
 		if (inv.needsFetch()) {
-			from.sendSystemMessage(msg(p.getName().getString() + " aceitou! Baixando a música para ele…"));
-			p.sendSystemMessage(msg("Baixando a música…"));
+			from.sendSystemMessage(msg(p.getName().getString() + " accepted! Downloading the song for them…"));
+			p.sendSystemMessage(msg("Downloading the song…"));
 			ask(p, Net.MODE_FETCH, map, FETCH_MS, (s, r) -> {
 				if (s != Net.ST_HAVE) {
-					abortPreparing(server, fromId, toId, p.getName().getString() + " não conseguiu baixar a música: " + describe(s, r));
+					abortPreparing(server, fromId, toId, p.getName().getString() + " couldn't download the song: " + describe(s, r));
 					return;
 				}
 				preload(server, fromId, toId, map, inv);
@@ -304,25 +315,25 @@ public final class DuelManager {
 	static void preload(MinecraftServer server, UUID fromId, UUID toId, BbMap map, Invite inv) {
 		ServerPlayer from = server.getPlayerList().getPlayer(fromId), to = server.getPlayerList().getPlayer(toId);
 		if (from == null || to == null) {
-			abortPreparing(server, fromId, toId, (from == null ? "O desafiante" : "O desafiado") + " saiu.");
+			abortPreparing(server, fromId, toId, (from == null ? "The challenger" : "The challenged player") + " left.");
 			return;
 		}
 		askBoth(from, to, Net.MODE_PRELOAD, map, PRELOAD_MS, (sa, ra, sb, rb) -> {
 			if (sa != Net.ST_HAVE || sb != Net.ST_HAVE) {
 				String who = sa != Net.ST_HAVE ? from.getName().getString() + ": " + describe(sa, ra) : to.getName().getString() + ": " + describe(sb, rb);
-				abortPreparing(server, fromId, toId, "Não deu para carregar a música (" + who + ").");
+				abortPreparing(server, fromId, toId, "Couldn't load the song (" + who + ").");
 				return;
 			}
 			PREPARING.remove(fromId);
 			PREPARING.remove(toId);
 			ServerPlayer f = server.getPlayerList().getPlayer(fromId), t = server.getPlayerList().getPlayer(toId);
 			if (f == null || t == null) {
-				abortPreparing(server, fromId, toId, "Um dos jogadores saiu.");
+				abortPreparing(server, fromId, toId, "One of the players left.");
 				return;
 			}
 			MapStore.Entry e = MapStore.find(map.id());
 			if (e == null) {
-				abortPreparing(server, fromId, toId, "O mapa sumiu do servidor.");
+				abortPreparing(server, fromId, toId, "The map is gone from the server.");
 				return;
 			}
 			startDuel(f, t, e.map(), e.map().diff(inv.diff()), inv.arena());
@@ -334,7 +345,7 @@ public final class DuelManager {
 		PREPARING.remove(b);
 		for (UUID u : new UUID[]{a, b}) {
 			ServerPlayer pl = server.getPlayerList().getPlayer(u);
-			if (pl != null) fail(pl, reason + " Duelo cancelado.");
+			if (pl != null) fail(pl, reason + " Duel cancelled.");
 		}
 	}
 
@@ -348,7 +359,7 @@ public final class DuelManager {
 			level = null;
 			for (ServerLevel l : server.getAllLevels()) if (l.dimension().location().toString().equals(a.dimension())) level = l;
 			if (level == null) {
-				abortPreparing(server, from.getUUID(), p.getUUID(), "Dimensão da arena não carregada.");
+				abortPreparing(server, from.getUUID(), p.getUUID(), "The arena's dimension isn't loaded.");
 				return;
 			}
 			center = new Vec3(a.x(), a.y(), a.z());
@@ -373,22 +384,22 @@ public final class DuelManager {
 		DUELS.put(duel.id, duel);
 		updateWatchers(duel);
 		broadcast(duel, Component.literal("[BlockBeat] ").withStyle(ChatFormatting.GOLD)
-			.append(Component.literal("Duelo: " + from.getName().getString() + " vs " + p.getName().getString() + " — "
+			.append(Component.literal("Duel: " + from.getName().getString() + " vs " + p.getName().getString() + " — "
 				+ map.artist() + " - " + map.title() + " [" + diff.name() + "]").withStyle(ChatFormatting.WHITE)));
 	}
 
 	/** /bbduel fetch &lt;map&gt;: download a server map's song from the site (the server tells the client where). */
 	public static int fetch(ServerPlayer p, String mapKey) {
-		if (!hasQueries(p)) return fail(p, "Sua versão do BlockBeat é antiga: atualize o mod.");
+		if (!hasQueries(p)) return fail(p, "Your BlockBeat is outdated: please update the mod.");
 		MapStore.Entry e = MapStore.find(mapKey);
-		if (e == null) return fail(p, "Mapa não encontrado no servidor: " + mapKey);
-		if (!MapStore.onSite(e.map()) || ServerConfig.apiUrl.isBlank()) return fail(p, "Esse mapa só existe neste servidor (não está no site).");
-		p.sendSystemMessage(msg("Baixando " + e.map().title() + "…"));
+		if (e == null) return fail(p, "Map not found on the server: " + mapKey);
+		if (!MapStore.onSite(e.map()) || ServerConfig.apiUrl.isBlank()) return fail(p, "This map only exists on this server (it's not on the site).");
+		p.sendSystemMessage(msg("Downloading " + e.map().title() + "…"));
 		ask(p, Net.MODE_FETCH, e.map(), FETCH_MS, (s, r) -> {
 			ServerPlayer pl = p.server.getPlayerList().getPlayer(p.getUUID());
 			if (pl == null) return;
-			if (s == Net.ST_HAVE) pl.sendSystemMessage(msg("Pronto: você tem a música de " + e.map().title() + "."));
-			else fail(pl, "Não deu para baixar: " + describe(s, r));
+			if (s == Net.ST_HAVE) pl.sendSystemMessage(msg("Done: you have the song for " + e.map().title() + "."));
+			else fail(pl, "Couldn't download: " + describe(s, r));
 		});
 		return 1;
 	}
@@ -405,11 +416,11 @@ public final class DuelManager {
 	public static int leave(ServerPlayer p) {
 		for (Duel d : List.copyOf(DUELS.values())) {
 			if (d.side(p.getUUID()) != null) {
-				finish(d, p.getName().getString() + " desistiu.", other(d, p.getUUID()));
+				finish(d, p.getName().getString() + " gave up.", other(d, p.getUUID()));
 				return 1;
 			}
 		}
-		return fail(p, "Você não está num duelo.");
+		return fail(p, "You're not in a duel.");
 	}
 
 	// ------------------------------------------------------------------ network
@@ -432,7 +443,7 @@ public final class DuelManager {
 	public static void onAbort(ServerPlayer p, Net.DuelAbortC2S abort) {
 		Duel d = DUELS.get(abort.duelId());
 		if (d == null || d.side(p.getUUID()) == null) return;
-		cancel(d, p.getName().getString() + " não pode jogar: " + abort.reason());
+		cancel(d, p.getName().getString() + " can't play: " + abort.reason());
 	}
 
 	static void judge(Duel d, Side s, int note, int result) {
@@ -471,7 +482,7 @@ public final class DuelManager {
 				if (server.getPlayerList().getPlayer(s.uuid) == null) {
 					Side o = d.sides.get(0) == s ? d.sides.get(1) : d.sides.get(0);
 					it.remove();
-					endDuel(server, d, s.name + " saiu do jogo.", o.uuid, false);
+					endDuel(server, d, s.name + " left the game.", o.uuid, false);
 					break;
 				}
 			}
@@ -525,10 +536,10 @@ public final class DuelManager {
 	static void endDuel(MinecraftServer server, Duel d, String reason, UUID winner, boolean cancelled) {
 		StringBuilder sb = new StringBuilder();
 		if (reason != null) sb.append(reason).append(" ");
-		if (cancelled) sb.append("Duelo cancelado.");
+		if (cancelled) sb.append("Duel cancelled.");
 		else {
 			Side w = winner == null ? null : d.side(winner);
-			sb.append(w == null ? "Empate! " : "Vencedor: " + w.name + "! ");
+			sb.append(w == null ? "Draw! " : "Winner: " + w.name + "! ");
 			for (Side s : d.sides) {
 				sb.append(String.format("%s %,d (%.2f%%, %dx, %s)  ", s.name, s.tally.score, s.tally.accuracy() * 100, s.tally.maxCombo, s.tally.rank()));
 			}

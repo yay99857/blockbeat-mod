@@ -4,7 +4,7 @@
 and you hit it with your crosshair right on time. Follow sliders along their path, chain combos, and challenge your
 friends to **1v1 duels with a live audience**.
 
-![Sliders](https://yay99857.github.io/blockbeat/gallery/sliders.png)
+![A duel: two players and their notes, seen by a spectator](https://yay99857.github.io/blockbeat/gallery/duel.gif)
 
 ## Features
 
@@ -52,4 +52,4 @@ Sliders, combos, ranks e **duelos 1x1 com plateia** em servidores. Use `/blockbe
 
 ---
 
-Made by **yay1147** · MIT license · bundles [JLayer](http://www.javazoom.net/javalayer/javalayer.html) (LGPL 2.1) for MP3 decoding.
+Made by **yay1147** · MIT license · [source code](https://github.com/yay99857/blockbeat-mod) · bundles [JLayer](http://www.javazoom.net/javalayer/javalayer.html) (LGPL 2.1) for MP3 decoding.

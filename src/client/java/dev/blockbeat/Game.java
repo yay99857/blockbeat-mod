@@ -53,6 +53,7 @@ public final class Game {
 	final Vec3 anchor;
 	final float baseYaw;
 	final Scoring.Tally tally = new Scoring.Tally();
+	final HumanBot bot; // dev: human-like autoplay (-Dblockbeat.human)
 	int nextSpawn, nextJudge;
 	boolean finished;
 	long finishedAt, lastFrame = System.nanoTime();
@@ -110,6 +111,7 @@ public final class Game {
 		this.listener = listener;
 		this.anchor = anchor;
 		this.baseYaw = baseYaw;
+		this.bot = auto ? HumanBot.fromSystemProperty() : null;
 		int[][] combos = BbMap.combos(chart);
 		for (int i = 0; i < chart.size(); i++) {
 			BbMap.Note n = chart.get(i);
@@ -212,6 +214,7 @@ public final class Game {
 
 	/** Mouse button or Z/X held right now (read from GLFW, so it works between ticks). */
 	boolean held() {
+		if (bot != null) return bot.holding;
 		if (auto) return true;
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.screen != null || !mc.mouseHandler.isMouseGrabbed()) return false;
@@ -328,7 +331,8 @@ public final class Game {
 
 		double t = songTime();
 		while (nextSpawn < notes.size() && notes.get(nextSpawn).note.t() - approach <= t) notes.get(nextSpawn++).spawned = true;
-		if (auto) autopilot(mc, t, dt);
+		if (bot != null && mc.player != null) bot.frame(this, mc.player, t, dt);
+		else if (auto) autopilot(mc, t, dt);
 		for (int i = nextJudge; i < nextSpawn; i++) {
 			Live l = notes.get(i);
 			if (l.judged) continue;
@@ -433,9 +437,9 @@ public final class Game {
 			g.drawCenteredString(font, tally.rank(), 0, 0, 0xFFFFD23F);
 			g.pose().popPose();
 			String[] lines = {
-				String.format("Score  %,d", tally.score), String.format("Precisão  %.2f%%", tally.accuracy() * 100), "Max combo  " + tally.maxCombo + "x",
+				String.format("Score  %,d", tally.score), String.format("Accuracy  %.2f%%", tally.accuracy() * 100), "Max combo  " + tally.maxCombo + "x",
 				"300: " + tally.counts[0] + "   100: " + tally.counts[1] + "   50: " + tally.counts[2] + "   miss: " + tally.counts[3],
-				duel ? "" : "R = jogar de novo"};
+				duel ? "" : "R = play again"};
 			for (int i = 0; i < lines.length; i++) g.drawCenteredString(font, lines[i], w / 2, h / 2 - 12 + i * 13, i == 4 ? 0xFFAAAAAA : 0xFFFFFFFF);
 			return;
 		}
@@ -457,7 +461,7 @@ public final class Game {
 		g.drawString(font, cb, 0, 0, 0xFFFFFFFF, true);
 		g.pose().popPose();
 
-		if (auto) g.drawCenteredString(font, "AUTOPLAY", w / 2, duel ? 30 : 8, 0xFFFFD23F);
+		if (auto && bot == null) g.drawCenteredString(font, "AUTOPLAY", w / 2, duel ? 30 : 8, 0xFFFFD23F);
 		if (t < 0) {
 			g.pose().pushPose();
 			g.pose().translate(w / 2f, h / 2f - 40, 0);

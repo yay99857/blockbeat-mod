@@ -1,7 +1,7 @@
 """Dev smoke test: one client plays a map in autoplay and takes screenshots (like ./gradlew runAutotest, but for any map).
 
     ./gradlew printClientLaunch
-    python tools/solo_autotest.py <map id | song file in run/blockbeat> [seconds]
+    python tools/solo_autotest.py <map id | song file in run/blockbeat> [seconds] [good|average]
 
 Outputs: run/screenshots/bb_*.png and run/solo-autotest.log
 """
@@ -15,6 +15,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def main():
     key = sys.argv[1] if len(sys.argv) > 1 else "run-away-with-me.mp3"
     seconds = sys.argv[2] if len(sys.argv) > 2 else "45"
+    human = sys.argv[3] if len(sys.argv) > 3 else None  # good | average: human-like bot instead of perfect autoplay
     lines = open(os.path.join(ROOT, "build", "client-launch.txt"), encoding="utf-8").read().split("\n")
     exe, rest = lines[0], lines[1:]
     if exe in ("null", ""):
@@ -27,6 +28,7 @@ def main():
         "-Dfabric.dli.main=net.fabricmc.loader.impl.launch.knot.KnotClient",
         f"-Dblockbeat.autotest={key}",
         f"-Dblockbeat.autotest.seconds={seconds}",
+    ] + ([f"-Dblockbeat.human={human}"] if human else []) + [
         "-Xmx2G",
     ]
     run = os.path.join(ROOT, "run")
