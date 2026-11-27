@@ -63,11 +63,14 @@ public final class ClientMaps {
 		.connectTimeout(java.time.Duration.ofSeconds(8)).followRedirects(java.net.http.HttpClient.Redirect.NORMAL).build();
 
 	/**
-	 * Downloads a map package from a BlockBeat site and installs it only if its audio matches {@code expectedSha}.
-	 * The server picks the site, so everything it sends is checked: https only (http just for localhost), a plain map id,
-	 * a size cap, a valid package and the exact audio hash. Blocking: call off-thread. Returns the installed file.
+	 * Downloads a map package (either an osu! beatmapset mirror {@code osu-<setId>} or a BlockBeat site map)
+	 * and installs it only if its audio matches {@code expectedSha}. Blocking: call off-thread.
 	 */
 	public static Path download(String apiUrl, String mapId, String expectedSha) throws IOException {
+		if (mapId.matches("osu-[0-9]{1,12}")) {
+			long setId = Long.parseLong(mapId.substring(4));
+			return downloadOsuSet(setId, 0, expectedSha);
+		}
 		java.net.URI base;
 		try {
 			base = java.net.URI.create(apiUrl.replaceAll("/+$", ""));
@@ -85,12 +88,68 @@ public final class ClientMaps {
 		try {
 			var req = java.net.http.HttpRequest.newBuilder(java.net.URI.create(base + "/api/v1/maps/" + mapId + "/download"))
 				.timeout(java.time.Duration.ofMinutes(3)).GET().build();
+			streamToFile(req, tmp);
+			BbMap map = BbMap.read(tmp);
+			byte[] audio = BbMap.readAudio(tmp, map);
+			if (audio == null) throw new IOException("the package came without audio");
+			if (!BbMap.sha256(audio).equalsIgnoreCase(expectedSha)) throw new IOException("the downloaded audio is not the same as the server's");
+			Files.move(tmp, out, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+			return out;
+		} finally {
+			Files.deleteIfExists(tmp);
+		}
+	}
+
+	public static Path downloadOsuSet(long setId, double durationHint) throws IOException {
+		return downloadOsuSet(setId, durationHint, "");
+	}
+
+	public static Path downloadOsuSet(long setId, double durationHint, String expectedSha) throws IOException {
+		if (setId <= 0) throw new IOException("invalid osu! set id");
+		String mapId = "osu-" + setId;
+		Path dir = MapStore.mapsDir();
+		Path tmpOsz = dir.resolve(mapId + ".osz.part");
+		Path out = dir.resolve(mapId + ".bbmap");
+		String[] urls = {
+			"https://catboy.best/d/" + setId + "n",
+			"https://osu.direct/api/d/" + setId
+		};
+		try {
+			IOException lastErr = null;
+			boolean downloaded = false;
+			for (String url : urls) {
+				try {
+					var req = java.net.http.HttpRequest.newBuilder(java.net.URI.create(url))
+						.header("User-Agent", "BlockBeat/0.1")
+						.timeout(java.time.Duration.ofMinutes(3)).GET().build();
+					streamToFile(req, tmpOsz);
+					downloaded = true;
+					break;
+				} catch (IOException e) {
+					lastErr = e;
+					Files.deleteIfExists(tmpOsz);
+				}
+			}
+			if (!downloaded) throw lastErr != null ? lastErr : new IOException("All osu! mirrors failed");
+			BbMap map = dev.blockbeat.map.OszConverter.convertToBbMap(tmpOsz, out, mapId, durationHint);
+			if (expectedSha != null && !expectedSha.isBlank() && !map.audioSha256().equalsIgnoreCase(expectedSha)) {
+				Files.deleteIfExists(out);
+				throw new IOException("the downloaded audio is not the same as the server's");
+			}
+			return out;
+		} finally {
+			Files.deleteIfExists(tmpOsz);
+		}
+	}
+
+	private static void streamToFile(java.net.http.HttpRequest req, Path dest) throws IOException {
+		try {
 			var r = HTTP.send(req, java.net.http.HttpResponse.BodyHandlers.ofInputStream());
 			try (java.io.InputStream in = r.body()) {
-				if (r.statusCode() == 451) throw new IOException("the audio was removed from the site at the rights holder's request");
-				if (r.statusCode() == 404) throw new IOException("the map doesn't exist on the site " + host);
-				if (r.statusCode() != 200) throw new IOException("the site answered HTTP " + r.statusCode());
-				try (java.io.OutputStream o = Files.newOutputStream(tmp)) {
+				if (r.statusCode() == 451) throw new IOException("the audio was removed at the rights holder's request");
+				if (r.statusCode() == 404) throw new IOException("beatmap not found on mirror (HTTP 404)");
+				if (r.statusCode() != 200) throw new IOException("mirror answered HTTP " + r.statusCode());
+				try (java.io.OutputStream o = Files.newOutputStream(dest)) {
 					byte[] buf = new byte[1 << 16];
 					long total = 0;
 					for (int n; (n = in.read(buf)) > 0; ) {
@@ -100,17 +159,9 @@ public final class ClientMaps {
 					}
 				}
 			}
-			BbMap map = BbMap.read(tmp);
-			byte[] audio = BbMap.readAudio(tmp, map);
-			if (audio == null) throw new IOException("the package came without audio");
-			if (!BbMap.sha256(audio).equalsIgnoreCase(expectedSha)) throw new IOException("the downloaded audio is not the same as the server's");
-			Files.move(tmp, out, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-			return out;
 		} catch (InterruptedException ex) {
 			Thread.currentThread().interrupt();
 			throw new IOException("download interrupted");
-		} finally {
-			Files.deleteIfExists(tmp);
 		}
 	}
 

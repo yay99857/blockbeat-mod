@@ -4,39 +4,37 @@ Everything here needs **your** account; nothing is uploaded unless you run the c
 
 ## One-time setup
 
-1. **Unblock GitHub** (Settings → Billing): Actions is blocked on the account and, without it, the site
-   `https://yay99857.github.io/blockbeat` does not publish. Then: `gh workflow run pages.yml -R yay99857/blockbeat`.
-2. **Modrinth** (https://modrinth.com/dashboard/projects → Create a project):
-   name `BlockBeat`, slug `blockbeat`, MIT license, categories *Game Mechanics* / *Minigame*, environment *client + server (optional)*.
-   Paste `publish/DESCRIPTION.md` as the description (Gradle also syncs it) and upload the images from `publish/gallery/`.
+1. **CurseForge** (https://authors.curseforge.com → Create Project, category *Minecraft → Mods*):
+   paste `publish/DESCRIPTION.md` as the description and upload the gallery images from `publish/gallery/`.
+   Put the numeric project ID in `curseforge_id` in `gradle.properties`, and generate a token at https://legacy.curseforge.com/account/api-tokens.
+2. **Modrinth** *(optional / whenever you want)* (https://modrinth.com/dashboard/projects → Create a project):
+   name `BlockBeat`, slug `blockbeat`, MIT license, categories *Game Mechanics* / *Minigame*, environment *Client and Server*.
+   Paste `publish/DESCRIPTION.md` (Gradle also syncs it on publish) and upload images from `publish/gallery/`.
    Generate a token under Settings → PATs with permission to create versions.
-3. **CurseForge** (https://authors.curseforge.com → Create Project, category Minecraft → Mods):
-   same description and gallery. The project number goes in `curseforge_id` in `gradle.properties`.
-   Token at https://legacy.curseforge.com/account/api-tokens.
+3. *(Optional)* **GitHub Pages site:** `/blockbeat browse` now uses public osu! beatmap mirrors (`catboy.best` / `osu.direct`) directly, so the static site is no longer required for releasing or playing.
 
 ## Every release
 
-1. Bump `version` in `gradle.properties` and write the `## <version>` section in `CHANGELOG.md`.
+1. Bump `version` in `gradle.properties` and update the `## <version>` section in `CHANGELOG.md`.
 2. `./gradlew build` and test (`python tools/solo_autotest.py <map>`, `python tools/duel_autotest.py --map <map.bbmap>`).
 3. In PowerShell:
 
-   ```
+   ```powershell
+   # Publish to CurseForge (or both CurseForge + Modrinth):
+   $env:CURSEFORGE_TOKEN = "..."
+   .\gradlew.bat publishCurseForge
+
+   # Or both at once once both IDs/tokens are configured:
    $env:MODRINTH_TOKEN = "..."; $env:CURSEFORGE_TOKEN = "..."
-   ./gradlew publishMods
+   .\gradlew.bat publishMods
    ```
 
-   `publishMods` uploads the jar to Modrinth (and syncs the description) and to CurseForge. Without `curseforge_id`
-   or without the CurseForge token, that part is skipped with a warning. The tokens never go into project files.
+   Tokens never go into project files.
 
-## Gallery and trailer
+## Gallery
 
-`publish/gallery/` has `duel.gif` (10 s, use it as the cover/first image), `duel.png` and `duel-sliders.png`.
-`publish/duel-full.mp4` (not in git) is the whole duel for a video/YouTube upload.
-
-They were recorded by the spectator of the duel autotest with two **simulated** players (`HumanBot`: reaction time,
-inertial aim, timing spread, occasional misses) — no real people played. To record again:
-
-```
-./gradlew build printClientLaunch
-python tools/duel_autotest.py --map <map.bbmap> --human --record   # frames in run-duel/frames (20 fps, 1280x720)
-```
+`publish/gallery/` contains:
+- `gameplay-whitecat.png` — live osu! beatmap with WhiteCat skin, background dim, ribbon sliders, hit error bar, and K1/K2 overlay (recommended first/cover image).
+- `settings.png` — in-game Settings screen with live preview.
+- `duel.gif` — 10 s duel seen by a spectator (`HumanBot` simulated players).
+- `duel.png` / `duel-sliders.png` — classic block duel shots.

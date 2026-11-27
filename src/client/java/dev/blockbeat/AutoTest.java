@@ -46,6 +46,7 @@ final class AutoTest {
 			}
 			mc.options.tutorialStep = net.minecraft.client.tutorial.TutorialSteps.NONE;
 			if ("browse".equals(song)) browse(mc);
+			else if ("settings".equals(song)) settingsTest(mc);
 			else if (role == null) solo(mc, song);
 			else if (role.equals("host")) host(mc);
 			else joiner(mc);
@@ -116,12 +117,36 @@ final class AutoTest {
 					boolean ok = mc.screen instanceof BrowseScreen b && b.downloadFirst();
 					BlockBeatClient.LOG.info("[autotest] browse: download started={}", ok);
 				}
-				if (ticks == 200) {
+				if (ticks == 260) {
 					shot(mc, "browse_after.png");
 					if (mc.screen instanceof BrowseScreen b) BlockBeatClient.LOG.info("[autotest] browse status: {}", b.status());
 					for (var e : dev.blockbeat.map.MapStore.list()) BlockBeatClient.LOG.info("[autotest] installed: {} {}", e.map().id(), e.map().title());
 				}
-				if (ticks == 230) quit(mc, null);
+				if (ticks == 290) quit(mc, null);
+			}
+			default -> {}
+		}
+	}
+
+	private static void settingsTest(Minecraft mc) {
+		switch (stage) {
+			case 0 -> openWorld(mc, "blockbeat-test");
+			case 1 -> {
+				if (inWorld(mc) && ++ticks > 100) {
+					Skin.select("clean");
+					mc.setScreen(new SettingsScreen(null));
+					ticks = 0;
+					stage = 2;
+				}
+			}
+			case 2 -> {
+				if (++ticks == 25) shot(mc, "settings_visual.png");
+				if (ticks == 35) {
+					Skin.select("whitecat");
+					mc.setScreen(new SettingsScreen(null));
+				}
+				if (ticks == 60) shot(mc, "settings_whitecat.png");
+				if (ticks == 75) quit(mc, null);
 			}
 			default -> {}
 		}

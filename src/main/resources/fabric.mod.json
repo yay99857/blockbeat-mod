@@ -3,10 +3,10 @@
 	"id": "blockbeat",
 	"version": "${version}",
 	"name": "BlockBeat",
-	"description": "Rhythm + aim minigame: hit blocks to the beat of your music. Duels with spectators on servers (install on server and clients).",
+	"description": "First-person rhythm + aim minigame with native osu! (.osz) beatmap support, customizable skins, background dim, and 1v1 server duels with spectators.",
 	"authors": ["yay1147"],
 	"contact": {
-		"homepage": "https://yay99857.github.io/blockbeat/",
+		"homepage": "https://github.com/yay99857/blockbeat-mod",
 		"sources": "https://github.com/yay99857/blockbeat-mod",
 		"issues": "https://github.com/yay99857/blockbeat-mod/issues"
 	},

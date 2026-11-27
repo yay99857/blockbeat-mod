@@ -3,6 +3,8 @@
 	"package": "dev.blockbeat.mixin",
 	"compatibilityLevel": "JAVA_21",
 	"client": [
+		"GameRendererMixin",
+		"GuiMixin",
 		"HumanoidModelMixin",
 		"KeyboardHandlerMixin",
 		"MouseHandlerMixin",

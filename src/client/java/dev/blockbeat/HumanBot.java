@@ -127,6 +127,7 @@ final class HumanBot {
 			clicked = true;
 			done[l.index] = true;
 			holding = l.isSlider();
+			g.autoTap();
 			g.tryHit(t); // may well miss: the aim decides
 			if (l.isSlider() && !l.headDone) holding = true; // missed the head: still try to follow
 		}

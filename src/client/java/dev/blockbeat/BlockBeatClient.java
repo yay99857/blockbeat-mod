@@ -20,7 +20,10 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.MutableComponent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -43,7 +46,6 @@ public final class BlockBeatClient implements ClientModInitializer {
 	/** Dev/testing: play our side of duels in autoplay. */
 	public static boolean duelAutoplay = Boolean.getBoolean("blockbeat.duelauto");
 
-	private static String apiUrl = "https://yay99857.github.io/blockbeat";
 	private static String lastKey, lastDiff;
 	private static boolean lastAuto, loading;
 	private static Screen pendingScreen;
@@ -57,10 +59,15 @@ public final class BlockBeatClient implements ClientModInitializer {
 			LOG.error("Could not create {}", songsDir, e);
 		}
 		MapStore.mapsDir();
-		loadConfig();
+		Config.load(songsDir.resolve("client.json"));
+		Skin.skinsDir();
 		ClientDuels.init();
 
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> dispatcher.register(literal("blockbeat")
+			.executes(c -> {
+				c.getSource().sendFeedback(msg("Commands: /blockbeat play <map>, /blockbeat maps, /blockbeat browse, /blockbeat settings, /blockbeat skin <name>, /blockbeat dim <0-100>"));
+				return 1;
+			})
 			.then(playCommand("play", false))
 			.then(playCommand("auto", true))
 			.then(literal("stop").executes(c -> {
@@ -69,7 +76,7 @@ public final class BlockBeatClient implements ClientModInitializer {
 					return 0;
 				}
 				Game.stop();
-				c.getSource().sendFeedback(msg("Parado."));
+				c.getSource().sendFeedback(msg("Stopped."));
 				return 1;
 			}))
 			.then(literal("maps").executes(c -> {
@@ -83,13 +90,62 @@ public final class BlockBeatClient implements ClientModInitializer {
 					sb.append("]§r");
 				}
 				for (String s : songs) sb.append("\n§b").append(s).append("§7 (loose song: map generated on the fly)");
-				c.getSource().sendFeedback(msg(sb.isEmpty() ? "Nothing yet. Use /blockbeat browse or put songs in " + songsDir.toAbsolutePath() : "Maps and songs:" + sb));
+				c.getSource().sendFeedback(msg(sb.isEmpty() ? "Nothing yet. Use /blockbeat browse or drop .osz / .mp3 / .ogg files in " + songsDir.toAbsolutePath() : "Maps and songs:" + sb));
+				return 1;
+			}))
+			.then(literal("import").executes(c -> {
+				int converted = MapStore.convertPendingOsz();
+				int total = MapStore.list().size();
+				c.getSource().sendFeedback(msg("Converted " + converted + " .osz archive(s). Total installed maps: " + total));
 				return 1;
 			}))
 			.then(literal("browse").executes(c -> {
 				pendingScreen = new BrowseScreen(); // opened next tick, after the chat screen closes
 				return 1;
 			}))
+			.then(literal("settings").executes(c -> {
+				pendingScreen = new SettingsScreen(null);
+				return 1;
+			}))
+			.then(literal("skin")
+				.executes(c -> {
+					Skin cur = Skin.active();
+					StringBuilder sb = new StringBuilder("Skin: ").append(cur.displayName()).append(" (").append(cur.id()).append(") · available: ");
+					List<Skin> list = Skin.list();
+					for (int i = 0; i < list.size(); i++) {
+						if (i > 0) sb.append(", ");
+						sb.append(list.get(i).id());
+					}
+					c.getSource().sendFeedback(msg(sb.toString()));
+					return 1;
+				})
+				.then(argument("name", StringArgumentType.word()).suggests(SKINS).executes(c -> {
+					String name = StringArgumentType.getString(c, "name");
+					if ("reload".equalsIgnoreCase(name)) {
+						Skin.reload();
+						c.getSource().sendFeedback(msg("Reloaded " + Skin.list().size() + " skins."));
+						return 1;
+					}
+					if (!Skin.select(name)) {
+						c.getSource().sendError(Component.literal("Unknown skin \"" + name + "\" (see /blockbeat skin)"));
+						return 0;
+					}
+					Config.save();
+					c.getSource().sendFeedback(msg("Skin = " + Skin.active().displayName()));
+					return 1;
+				})))
+			.then(literal("dim")
+				.executes(c -> {
+					c.getSource().sendFeedback(msg(String.format(Locale.ROOT, "Background dim: %d%% (duel: %d%%)",
+						Math.round(Config.bgDim * 100), Math.round(Config.duelDim * 100))));
+					return 1;
+				})
+				.then(argument("percent", IntegerArgumentType.integer(0, 100)).executes(c -> {
+					Config.bgDim = IntegerArgumentType.getInteger(c, "percent") / 100f;
+					Config.save();
+					c.getSource().sendFeedback(msg("Background dim = " + Math.round(Config.bgDim * 100) + "%"));
+					return 1;
+				})))
 			.then(literal("export").then(argument("song", StringArgumentType.string()).suggests(SONGS).executes(c -> {
 				Path song = songsDir.resolve(StringArgumentType.getString(c, "song")).normalize();
 				if (!song.startsWith(songsDir) || !Files.isRegularFile(song)) {
@@ -106,44 +162,43 @@ public final class BlockBeatClient implements ClientModInitializer {
 					}
 				}, Util.backgroundExecutor()).whenComplete((p, err) -> mc.execute(() -> {
 					if (mc.player == null) return;
-					if (err != null) mc.player.displayClientMessage(Component.literal("[BlockBeat] Erro: " + rootMessage(err)).withStyle(ChatFormatting.RED), false);
+					if (err != null) mc.player.displayClientMessage(Component.literal("[BlockBeat] Error: " + rootMessage(err)).withStyle(ChatFormatting.RED), false);
 					else mc.player.displayClientMessage(msg("Map saved: " + p.getFileName() + " (tweak it and submit it to the catalogue)"), false);
 				}));
 				return 1;
 			})))
 			.then(literal("offset")
 				.executes(c -> {
-					c.getSource().sendFeedback(msg("Current offset: " + Game.offsetMs + " ms (positive = notes later)"));
+					c.getSource().sendFeedback(msg("Current offset: " + Config.offsetMs + " ms (positive = notes later)"));
 					return 1;
 				})
 				.then(argument("ms", IntegerArgumentType.integer(-300, 300)).executes(c -> {
-					Game.offsetMs = IntegerArgumentType.getInteger(c, "ms");
-					saveConfig();
-					c.getSource().sendFeedback(msg("Offset = " + Game.offsetMs + " ms"));
+					Config.offsetMs = IntegerArgumentType.getInteger(c, "ms");
+					Config.save();
+					c.getSource().sendFeedback(msg("Offset = " + Config.offsetMs + " ms"));
 					return 1;
 				})))
 			.then(literal("size")
 				.executes(c -> {
 					c.getSource().sendFeedback(msg(String.format(java.util.Locale.ROOT, "Note size (solo): %.2f blocks (default %.2f). Duels always use the default.",
-						Game.soloSize, NoteRenderer.DEFAULT_SIZE)));
+						Config.noteSize, NoteRenderer.DEFAULT_SIZE)));
 					return 1;
 				})
 				.then(argument("blocks", com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(NoteRenderer.MIN_SIZE, NoteRenderer.MAX_SIZE)).executes(c -> {
-					Game.soloSize = com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(c, "blocks");
-					if (Game.current != null && !Game.current.duel) NoteRenderer.SIZE = Game.soloSize;
-					saveConfig();
-					c.getSource().sendFeedback(msg(String.format(java.util.Locale.ROOT, "Note size = %.2f blocks (solo play)", Game.soloSize)));
+					Config.noteSize = com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(c, "blocks");
+					Config.save();
+					c.getSource().sendFeedback(msg(String.format(java.util.Locale.ROOT, "Note size = %.2f blocks (solo play)", Config.noteSize)));
 					return 1;
 				})))
 			.then(literal("api")
 				.executes(c -> {
-					c.getSource().sendFeedback(msg("Site/API: " + apiUrl));
+					c.getSource().sendFeedback(msg("Site/API: " + Config.apiUrl));
 					return 1;
 				})
 				.then(argument("url", StringArgumentType.greedyString()).executes(c -> {
-					apiUrl = StringArgumentType.getString(c, "url").trim().replaceAll("/+$", "");
-					saveConfig();
-					c.getSource().sendFeedback(msg("Site/API = " + apiUrl));
+					Config.apiUrl = StringArgumentType.getString(c, "url").trim().replaceAll("/+$", "");
+					Config.save();
+					c.getSource().sendFeedback(msg("Site/API = " + Config.apiUrl));
 					return 1;
 				})))));
 
@@ -174,36 +229,7 @@ public final class BlockBeatClient implements ClientModInitializer {
 	// ------------------------------------------------------------------ config
 
 	public static String apiUrl() {
-		return apiUrl;
-	}
-
-	private static Path configFile() {
-		return songsDir.resolve("client.json");
-	}
-
-	private static void loadConfig() {
-		try {
-			if (Files.isRegularFile(configFile())) {
-				JsonObject o = JsonParser.parseString(Files.readString(configFile(), StandardCharsets.UTF_8)).getAsJsonObject();
-				if (o.has("apiUrl")) apiUrl = o.get("apiUrl").getAsString();
-				if (o.has("offsetMs")) Game.offsetMs = o.get("offsetMs").getAsInt();
-				if (o.has("noteSize")) Game.soloSize = Math.max(NoteRenderer.MIN_SIZE, Math.min(NoteRenderer.MAX_SIZE, o.get("noteSize").getAsDouble()));
-			}
-		} catch (Exception e) {
-			LOG.warn("Bad blockbeat/client.json: {}", e.toString());
-		}
-	}
-
-	private static void saveConfig() {
-		JsonObject o = new JsonObject();
-		o.addProperty("apiUrl", apiUrl);
-		o.addProperty("offsetMs", Game.offsetMs);
-		o.addProperty("noteSize", Game.soloSize);
-		try {
-			Files.writeString(configFile(), o.toString(), StandardCharsets.UTF_8);
-		} catch (IOException e) {
-			LOG.warn("Could not save client config", e);
-		}
+		return Config.apiUrl;
 	}
 
 	// ------------------------------------------------------------------ play
@@ -217,6 +243,11 @@ public final class BlockBeatClient implements ClientModInitializer {
 		for (String s : listSongs()) b.suggest(s.matches("[0-9A-Za-z_\\-.+]+") ? s : '"' + s + '"');
 		return b.buildFuture();
 	};
+	private static final SuggestionProvider<FabricClientCommandSource> SKINS = (c, b) -> {
+		b.suggest("reload");
+		for (Skin s : Skin.list()) b.suggest(s.id());
+		return b.buildFuture();
+	};
 	private static final SuggestionProvider<FabricClientCommandSource> DIFFS = (c, b) -> {
 		String key = StringArgumentType.getString(c, "map");
 		MapStore.Entry e = MapStore.find(key);
@@ -226,10 +257,48 @@ public final class BlockBeatClient implements ClientModInitializer {
 	};
 
 	private static LiteralArgumentBuilder<FabricClientCommandSource> playCommand(String name, boolean auto) {
-		return literal(name).then(argument("map", StringArgumentType.string()).suggests(TARGETS)
-			.executes(c -> run(c, auto, null))
-			.then(argument("difficulty", StringArgumentType.word()).suggests(DIFFS)
-				.executes(c -> run(c, auto, StringArgumentType.getString(c, "difficulty")))));
+		return literal(name)
+			.executes(c -> sendPlayUsage(c, name))
+			.then(argument("map", StringArgumentType.string()).suggests(TARGETS)
+				.executes(c -> run(c, auto, null))
+				.then(argument("difficulty", StringArgumentType.word()).suggests(DIFFS)
+					.executes(c -> run(c, auto, StringArgumentType.getString(c, "difficulty")))));
+	}
+
+	private static int sendPlayUsage(CommandContext<FabricClientCommandSource> c, String cmd) {
+		List<MapStore.Entry> maps = MapStore.list();
+		List<String> songs = listSongs();
+		MutableComponent out = Component.literal("[BlockBeat] ").withStyle(ChatFormatting.GOLD)
+			.append(Component.literal("Usage: /blockbeat " + cmd + " <map> [difficulty]").withStyle(ChatFormatting.WHITE));
+		if (maps.isEmpty() && songs.isEmpty()) {
+			out.append(Component.literal(" (no maps installed yet — run /blockbeat browse)").withStyle(ChatFormatting.GRAY));
+			c.getSource().sendFeedback(out);
+			return 1;
+		}
+		out.append(Component.literal("\nClick to play: ").withStyle(ChatFormatting.GRAY));
+		boolean first = true;
+		for (MapStore.Entry e : maps) {
+			if (!first) out.append(Component.literal(" · ").withStyle(ChatFormatting.DARK_GRAY));
+			first = false;
+			String id = e.map().id();
+			String runCmd = "/blockbeat " + cmd + " " + id;
+			out.append(Component.literal("[" + id + "]").withStyle(s -> s
+				.withColor(ChatFormatting.YELLOW)
+				.withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, runCmd))
+				.withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal(e.map().artist() + " - " + e.map().title())))));
+		}
+		for (String song : songs) {
+			if (!first) out.append(Component.literal(" · ").withStyle(ChatFormatting.DARK_GRAY));
+			first = false;
+			String arg = song.matches("[0-9A-Za-z_\\-.+]+") ? song : '"' + song + '"';
+			String runCmd = "/blockbeat " + cmd + " " + arg;
+			out.append(Component.literal("[" + song + "]").withStyle(s -> s
+				.withColor(ChatFormatting.AQUA)
+				.withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, runCmd))
+				.withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal("Play loose song")))));
+		}
+		c.getSource().sendFeedback(out);
+		return 1;
 	}
 
 	private static int run(CommandContext<FabricClientCommandSource> c, boolean auto, String diff) {
@@ -242,6 +311,10 @@ public final class BlockBeatClient implements ClientModInitializer {
 
 	static void loadForTest(String key) {
 		load(key, "normal", true);
+	}
+
+	static void playFromUi(String mapId) {
+		load(mapId, null, false);
 	}
 
 	public static void restart() {
@@ -283,7 +356,7 @@ public final class BlockBeatClient implements ClientModInitializer {
 			if (mc.player == null) return;
 			if (err != null) {
 				LOG.error("Failed to load {}", key, err);
-				mc.player.displayClientMessage(Component.literal("[BlockBeat] Erro: " + rootMessage(err)).withStyle(ChatFormatting.RED), false);
+				mc.player.displayClientMessage(Component.literal("[BlockBeat] Error: " + rootMessage(err)).withStyle(ChatFormatting.RED), false);
 				return;
 			}
 			String title = (String) res[0];

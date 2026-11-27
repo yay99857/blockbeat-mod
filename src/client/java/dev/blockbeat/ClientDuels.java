@@ -300,6 +300,7 @@ public final class ClientDuels {
 		PoseStack ps = new PoseStack();
 		UUID me = mc.player == null ? null : mc.player.getUUID();
 		long now = System.nanoTime();
+		Skin skin = Skin.active();
 		for (Duel d : DUELS.values()) {
 			if (d.music != null) d.music.update();
 			double t = d.songTime();
@@ -322,11 +323,11 @@ public final class ClientDuels {
 						} else if (t - n.end() > 1.0) continue; // waiting for the server's verdict
 						if (n.slider() != null && !missed) {
 							// we don't know their aim: show the ball riding the path as if followed
-							NoteRenderer.drawSlider(ps, buffers, cam, s.anchor, s.info.yaw(), n.slider(), s.cums[i], n.t(), t, d.start.approach(),
-								s.combos[i][0], null, false, t >= n.t(), 1f);
+							NoteRenderer.drawSlider(skin, ps, buffers, cam, s.anchor, s.info.yaw(), n.slider(), s.cums[i], n.t(), t, d.start.approach(),
+								s.combos[i][0], null, 0f, t >= n.t(), 1f, true);
 							if (t >= n.t()) continue;
 						}
-						NoteRenderer.drawNote(ps, buffers, cam, s.pos[i], s.info.yaw() + n.yaw(), n.pitch(), s.combos[i][0], s.combos[i][1], tt, missed, fade, 0, 1f);
+						NoteRenderer.drawNote(skin, ps, buffers, cam, s.pos[i], s.info.yaw() + n.yaw(), n.pitch(), s.combos[i][0], s.combos[i][1], tt, missed, fade, 0, 1f, true);
 					}
 				}
 				// name plate + hologram panel on the duelist (not on ourselves in first person)
@@ -408,7 +409,7 @@ public final class ClientDuels {
 			}
 			if (d.over && d.summary != null) {
 				Side win = d.winner == null ? null : d.side(d.winner);
-				String head = win == null ? "EMPATE" : win.info.name() + " VENCEU!";
+				String head = win == null ? "DRAW" : win.info.name() + " WINS!";
 				g.pose().pushPose();
 				g.pose().translate(w / 2f, y + 24, 0);
 				g.pose().scale(2, 2, 1);

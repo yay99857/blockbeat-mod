@@ -153,7 +153,7 @@ public final class DuelManager {
 	static void ask(ServerPlayer p, byte mode, BbMap map, long timeoutMs, BiConsumer<Byte, String> callback) {
 		int id = nextQuery++;
 		QUERIES.put(id, new Query(id, p.getUUID(), now() + timeoutMs, callback));
-		String api = MapStore.onSite(map) ? ServerConfig.apiUrl : "";
+		String api = MapStore.isOsu(map) ? "https://catboy.best" : MapStore.onSite(map) ? ServerConfig.apiUrl : "";
 		ServerPlayNetworking.send(p, new Net.AudioQueryS2C(id, mode, map.id(), map.audioSha256(), map.artist() + " - " + map.title(), api));
 	}
 
@@ -222,7 +222,8 @@ public final class DuelManager {
 		if (arena != null && !ServerConfig.ARENAS.containsKey(arena)) return fail(from, "No such arena: " + arena);
 		BbMap map = e.map();
 		BbMap.Diff d = map.diff(diff);
-		boolean onSite = MapStore.onSite(map) && !ServerConfig.apiUrl.isBlank();
+		boolean downloadable = MapStore.isOsu(map) || (MapStore.onSite(map) && !ServerConfig.apiUrl.isBlank());
+		String sourceHost = MapStore.isOsu(map) ? "osu! mirror" : host(ServerConfig.apiUrl);
 		UUID fromId = from.getUUID(), toId = to.getUUID();
 		PREPARING.add(fromId);
 		PREPARING.add(toId);
@@ -238,19 +239,19 @@ public final class DuelManager {
 				return;
 			}
 			if (sf != Net.ST_HAVE) {
-				if (onSite) {
+				if (downloadable) {
 					f.sendSystemMessage(Component.literal("[BlockBeat] ").withStyle(ChatFormatting.GOLD)
 						.append(Component.literal("You " + describeYou(sf, rf) + " for this map. ").withStyle(ChatFormatting.RED))
 						.append(button("[Download]", "/bbduel fetch " + map.id(), ChatFormatting.GREEN)));
 				} else {
-					fail(f, "You " + describeYou(sf, rf) + ", and this map only exists on this server (it's not on the site), so it can't be downloaded.");
+					fail(f, "You " + describeYou(sf, rf) + ", and this map only exists on this server, so it can't be downloaded.");
 				}
 				return;
 			}
 			boolean needsFetch = st != Net.ST_HAVE;
-			if (needsFetch && !onSite) {
-				fail(f, t.getName().getString() + " " + describe(st, rt) + ", and this map only exists on this server (it's not on the site) — "
-					+ "there's no way for them to get it. Pick a map from the site.");
+			if (needsFetch && !downloadable) {
+				fail(f, t.getName().getString() + " " + describe(st, rt) + ", and this map only exists on this server — "
+					+ "there's no way for them to get it. Pick an osu! map or one both players already have.");
 				return;
 			}
 			if (busy(fromId) || busy(toId)) {
@@ -262,7 +263,7 @@ public final class DuelManager {
 				+ (needsFetch ? " They don't have the song yet: if they accept, the mod downloads it before starting." : "")));
 			var text = msg(f.getName().getString() + " challenged you: " + map.artist() + " - " + map.title() + " [" + d.name() + "] ");
 			if (needsFetch) {
-				text.append(Component.literal("(you don't have this song yet — accepting downloads it from " + host(ServerConfig.apiUrl) + ") ")
+				text.append(Component.literal("(you don't have this song yet — accepting downloads it from " + sourceHost + ") ")
 					.withStyle(ChatFormatting.GRAY));
 				text.append(button("[Download & accept]", "/bbduel accept", ChatFormatting.GREEN));
 			} else {
@@ -393,7 +394,8 @@ public final class DuelManager {
 		if (!hasQueries(p)) return fail(p, "Your BlockBeat is outdated: please update the mod.");
 		MapStore.Entry e = MapStore.find(mapKey);
 		if (e == null) return fail(p, "Map not found on the server: " + mapKey);
-		if (!MapStore.onSite(e.map()) || ServerConfig.apiUrl.isBlank()) return fail(p, "This map only exists on this server (it's not on the site).");
+		boolean downloadable = MapStore.isOsu(e.map()) || (MapStore.onSite(e.map()) && !ServerConfig.apiUrl.isBlank());
+		if (!downloadable) return fail(p, "This map only exists on this server (it can't be auto-downloaded).");
 		p.sendSystemMessage(msg("Downloading " + e.map().title() + "…"));
 		ask(p, Net.MODE_FETCH, e.map(), FETCH_MS, (s, r) -> {
 			ServerPlayer pl = p.server.getPlayerList().getPlayer(p.getUUID());
