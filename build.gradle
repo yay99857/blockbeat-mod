@@ -1,0 +1,182 @@
+plugins {
+	id 'fabric-loom' version "${loom_version}"
+	id 'maven-publish'
+	id 'com.modrinth.minotaur' version '2.10.0'
+	id 'net.darkhax.curseforgegradle' version '1.1.28'
+}
+
+repositories {
+	// Add repositories to retrieve artifacts from in here.
+	// You should only use this when depending on other mods because
+	// Loom adds the essential maven repositories to download Minecraft and libraries from automatically.
+	mavenCentral()
+	// See https://docs.gradle.org/current/userguide/declaring_repositories.html
+	// for more information about repositories.
+}
+
+loom {
+	splitEnvironmentSourceSets()
+
+	runs {
+		// dev smoke test: opens a world and plays run/blockbeat/<song> in autoplay, then quits
+		browsetest {
+			client()
+			name "BlockBeat Browse Test"
+			vmArg "-Dblockbeat.autotest=browse"
+			runDir "run"
+		}
+		autotest {
+			client()
+			name "BlockBeat Autotest"
+			vmArg "-Dblockbeat.autotest=run-away-with-me.mp3"
+			vmArg "-Dblockbeat.autotest.seconds=45"
+			runDir "run"
+		}
+	}
+
+	mods {
+		"blockbeat" {
+			sourceSet sourceSets.main
+			sourceSet sourceSets.client
+		}
+	}
+}
+
+dependencies {
+	// To change the versions see the gradle.properties file
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	mappings loom.officialMojangMappings()
+	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+
+	// Fabric API. This is technically optional, but you probably want it anyway.
+	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	// pure-Java MP3 decoder (JLayer), bundled inside the mod jar
+	implementation("com.googlecode.soundlibs:jlayer:1.0.1.4") { transitive = false }
+	include("com.googlecode.soundlibs:jlayer:1.0.1.4") { transitive = false }
+}
+
+processResources {
+	def version = project.version
+	inputs.property "version", version
+
+	filesMatching("fabric.mod.json") {
+		expand "version": version
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 21
+}
+
+java {
+	// Loom will automatically attach sourcesJar to a RemapSourcesJar task and to the "build" task
+	// if it is present.
+	// If you remove this line, sources will not be generated.
+	withSourcesJar()
+
+	sourceCompatibility = JavaVersion.VERSION_21
+	targetCompatibility = JavaVersion.VERSION_21
+}
+
+jar {
+	def projectName = project.name
+	inputs.property "projectName", projectName
+
+	from("LICENSE") {
+		rename { "${it}_$projectName"}
+	}
+	from("THIRD_PARTY_NOTICES.md")
+}
+
+// ------------------------------------------------------------------ release
+// Tokens come from the environment, never from files in the repo:
+//   MODRINTH_TOKEN=...  CURSEFORGE_TOKEN=...  ./gradlew publishMods
+// The projects must exist first; put their ids in gradle.properties (modrinth_id, curseforge_id).
+def releaseChangelog = {
+	// the "## <version>" section of CHANGELOG.md, up to the next "## "
+	def text = file("CHANGELOG.md").text.replace("\r\n", "\n")
+	def start = text.indexOf("## ${project.version}")
+	if (start < 0) return "BlockBeat ${project.version}"
+	def end = text.indexOf("\n## ", start + 3)
+	(end < 0 ? text.substring(start) : text.substring(start, end)).trim()
+}
+
+modrinth {
+	token = System.getenv("MODRINTH_TOKEN")
+	projectId = project.findProperty("modrinth_id") ?: "blockbeat"
+	versionNumber = project.version.toString()
+	versionName = "BlockBeat ${project.version}"
+	versionType = project.findProperty("release_type") ?: "beta"
+	uploadFile = remapJar
+	gameVersions = [project.minecraft_version]
+	loaders = ["fabric"]
+	changelog = providers.provider { releaseChangelog() }
+	syncBodyFrom = providers.provider { file("publish/DESCRIPTION.md").text }
+	dependencies {
+		required.project "fabric-api"
+	}
+}
+
+tasks.register("publishCurseForge", net.darkhax.curseforgegradle.TaskPublishCurseForge) {
+	group = "publishing"
+	description = "Uploads the mod jar to CurseForge (needs CURSEFORGE_TOKEN and curseforge_id)."
+	apiToken = System.getenv("CURSEFORGE_TOKEN")
+	def id = project.findProperty("curseforge_id")
+	onlyIf {
+		if (!id || !System.getenv("CURSEFORGE_TOKEN")) {
+			logger.lifecycle("publishCurseForge: defina curseforge_id em gradle.properties e a variável CURSEFORGE_TOKEN")
+			return false
+		}
+		true
+	}
+	def mainFile = upload(id ?: 0, remapJar)
+	mainFile.displayName = "BlockBeat ${project.version}"
+	mainFile.releaseType = project.findProperty("release_type") ?: "beta"
+	mainFile.changelog = releaseChangelog()
+	mainFile.changelogType = "markdown"
+	mainFile.addModLoader("Fabric")
+	mainFile.addGameVersion(project.minecraft_version)
+	mainFile.addJavaVersion("Java 21")
+	mainFile.addEnvironment("Client", "Server")
+	mainFile.addRequirement("fabric-api")
+}
+
+tasks.register("publishMods") {
+	group = "publishing"
+	description = "Publishes the release to Modrinth and CurseForge."
+	dependsOn "modrinth", "modrinthSyncBody", "publishCurseForge"
+}
+
+// configure the maven publication
+publishing {
+	publications {
+		create("mavenJava", MavenPublication) {
+			from components.java
+		}
+	}
+
+	// See https://docs.gradle.org/current/userguide/publishing_maven.html for information on how to set up publishing.
+	repositories {
+		// Add repositories to publish to here.
+		// Notice: This block does NOT have the same function as the block in the top level.
+		// The repositories here will be used for publishing your artifact, not for
+		// retrieving dependencies.
+	}
+}
+
+// dev: dump the exact client launch command so several clients can be started at once (duel autotest)
+tasks.register("printClientLaunch") {
+	dependsOn "classes", "clientClasses"
+	doLast {
+		def t = tasks.named("runClient").get()
+		def f = file("build/client-launch.txt")
+		f.text = ([t.executable] + t.allJvmArgs + ["-cp", t.classpath.asPath, t.mainClass.get()] + t.args).join("\n")
+		println "written ${f}"
+	}
+}
+
+// dev: print what would be sent as the release changelog
+tasks.register("printChangelog") {
+	doLast { println releaseChangelog() }
+}

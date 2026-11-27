@@ -1,0 +1,14 @@
+{
+	"required": true,
+	"package": "dev.blockbeat.mixin",
+	"compatibilityLevel": "JAVA_21",
+	"client": [
+		"HumanoidModelMixin",
+		"KeyboardHandlerMixin",
+		"MouseHandlerMixin",
+		"MusicManagerMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

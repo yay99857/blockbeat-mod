@@ -1,0 +1,28 @@
+{
+	"schemaVersion": 1,
+	"id": "blockbeat",
+	"version": "${version}",
+	"name": "BlockBeat",
+	"description": "Rhythm + aim minigame: hit blocks to the beat of your music. Duels with spectators on servers (install on server and clients).",
+	"authors": ["yay1147"],
+	"contact": {
+		"homepage": "https://yay99857.github.io/blockbeat/",
+		"issues": "https://github.com/yay99857/blockbeat/issues"
+	},
+	"license": "MIT",
+	"icon": "assets/blockbeat/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": ["dev.blockbeat.BlockBeat"],
+		"client": ["dev.blockbeat.BlockBeatClient"]
+	},
+	"mixins": [
+		{ "config": "blockbeat.mixins.json", "environment": "client" }
+	],
+	"depends": {
+		"fabricloader": ">=0.16.0",
+		"minecraft": "~1.21.1",
+		"java": ">=21",
+		"fabric-api": "*"
+	}
+}
