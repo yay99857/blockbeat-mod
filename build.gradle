@@ -90,8 +90,10 @@ jar {
 }
 
 // ------------------------------------------------------------------ release
-// Tokens come from the environment, never from files in the repo:
-//   MODRINTH_TOKEN=...  CURSEFORGE_TOKEN=...  ./gradlew publishMods
+// Tokens never live in the repo. They are read from the environment (CURSEFORGE_TOKEN / MODRINTH_TOKEN)
+// or, so you don't have to paste them every time, from your *user* Gradle file
+// ~/.gradle/gradle.properties (outside the repo):  curseforge_token=...   modrinth_token=...
+def secret = { String env, String prop -> System.getenv(env) ?: project.findProperty(prop) }
 // The projects must exist first; put their ids in gradle.properties (modrinth_id, curseforge_id).
 def releaseChangelog = {
 	// the "## <version>" section of CHANGELOG.md, up to the next "## "
@@ -103,7 +105,7 @@ def releaseChangelog = {
 }
 
 modrinth {
-	token = System.getenv("MODRINTH_TOKEN")
+	token = secret("MODRINTH_TOKEN", "modrinth_token")
 	projectId = project.findProperty("modrinth_id") ?: "blockbeat"
 	versionNumber = project.version.toString()
 	versionName = "BlockBeat ${project.version}"
@@ -121,11 +123,12 @@ modrinth {
 tasks.register("publishCurseForge", net.darkhax.curseforgegradle.TaskPublishCurseForge) {
 	group = "publishing"
 	description = "Uploads the mod jar to CurseForge (needs CURSEFORGE_TOKEN and curseforge_id)."
-	apiToken = System.getenv("CURSEFORGE_TOKEN")
+	def cfToken = secret("CURSEFORGE_TOKEN", "curseforge_token")
+	apiToken = cfToken
 	def id = project.findProperty("curseforge_id")
 	onlyIf {
-		if (!id || !System.getenv("CURSEFORGE_TOKEN")) {
-			logger.lifecycle("publishCurseForge: defina curseforge_id em gradle.properties e a variável CURSEFORGE_TOKEN")
+		if (!id || !cfToken) {
+			logger.lifecycle("publishCurseForge: set curseforge_id in gradle.properties and curseforge_token in ~/.gradle/gradle.properties (or CURSEFORGE_TOKEN)")
 			return false
 		}
 		true

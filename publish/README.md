@@ -11,22 +11,27 @@ Everything here needs **your** account; nothing is uploaded unless you run the c
    name `BlockBeat`, slug `blockbeat`, MIT license, categories *Game Mechanics* / *Minigame*, environment *Client and Server*.
    Paste `publish/DESCRIPTION.md` (Gradle also syncs it on publish) and upload images from `publish/gallery/`.
    Generate a token under Settings → PATs with permission to create versions.
-3. *(Optional)* **GitHub Pages site:** `/blockbeat browse` now uses public osu! beatmap mirrors (`catboy.best` / `osu.direct`) directly, so the static site is no longer required for releasing or playing.
+3. **Save the tokens once, outside the repo**, in your user Gradle file `~/.gradle/gradle.properties`
+   (`C:\Users\<you>\.gradle\gradle.properties`), so you never have to paste them again:
+
+   ```properties
+   curseforge_token=...
+   modrinth_token=...
+   ```
+
+   Never put these in the project's own `gradle.properties` — that file is committed.
+   Environment variables (`CURSEFORGE_TOKEN`, `MODRINTH_TOKEN`) still work and take precedence.
+4. *(Optional)* **GitHub Pages site:** `/blockbeat browse` now uses public osu! beatmap mirrors (`catboy.best` / `osu.direct`) directly, so the static site is no longer required for releasing or playing.
 
 ## Every release
 
 1. Bump `version` in `gradle.properties` and update the `## <version>` section in `CHANGELOG.md`.
 2. `./gradlew build` and test (`python tools/solo_autotest.py <map>`, `python tools/duel_autotest.py --map <map.bbmap>`).
-3. In PowerShell:
+3. Publish (tokens are picked up from `~/.gradle/gradle.properties`):
 
    ```powershell
-   # Publish to CurseForge (or both CurseForge + Modrinth):
-   $env:CURSEFORGE_TOKEN = "..."
-   .\gradlew.bat publishCurseForge
-
-   # Or both at once once both IDs/tokens are configured:
-   $env:MODRINTH_TOKEN = "..."; $env:CURSEFORGE_TOKEN = "..."
-   .\gradlew.bat publishMods
+   .\gradlew.bat publishCurseForge   # CurseForge only
+   .\gradlew.bat publishMods         # CurseForge + Modrinth
    ```
 
    Tokens never go into project files.
